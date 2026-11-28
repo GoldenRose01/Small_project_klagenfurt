@@ -146,12 +146,21 @@ def _apply_file_blocks(response_text: str, work_repo: Path) -> list[str]:
 class LlamaServerBackend:
     """Runs llama-server directly on a .gguf file and queries its local HTTP API."""
 
-    def __init__(self, gguf_path: Path, ctx_size: int, ngl: int, port: int) -> None:
+    def __init__(self, gguf_path: Path, ctx_size: int, ngl: int, port: int, log_path: Path) -> None:
         self.gguf_path = gguf_path
         self.ctx_size = ctx_size
         self.ngl = ngl
         self.port = port
+        self.log_path = log_path
         self.proc: subprocess.Popen[str] | None = None
+        self._log_file: Any = None
+
+    def _tail_log(self, lines: int = 25) -> str:
+        try:
+            text = self.log_path.read_text(encoding="utf-8", errors="replace")
+            return "\n".join(text.splitlines()[-lines:])
+        except Exception:
+            return ""
 
     def __enter__(self) -> "LlamaServerBackend":
         cmd = [
@@ -163,24 +172,40 @@ class LlamaServerBackend:
             "--port", str(self.port),
         ]
         print(f"Starting llama-server: {' '.join(cmd)}")
+        print(f"Server log: {self.log_path}")
+        self._log_file = self.log_path.open("w", encoding="utf-8", errors="replace")
         self.proc = subprocess.Popen(
             cmd,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=self._log_file,
+            stderr=subprocess.STDOUT,
             text=True,
         )
         health_url = f"http://127.0.0.1:{self.port}/health"
-        deadline = time.time() + 180
-        while time.time() < deadline:
-            if self.proc.poll() is not None:
-                raise RuntimeError(f"llama-server exited early with code {self.proc.returncode}")
-            try:
-                with urllib.request.urlopen(health_url, timeout=2) as resp:
-                    if resp.status == 200:
-                        return self
-            except Exception:
-                time.sleep(1.0)
-        raise TimeoutError("Timed out waiting for llama-server to become ready.")
+        deadline = time.time() + 300
+        try:
+            while time.time() < deadline:
+                if self.proc.poll() is not None:
+                    self._log_file.flush()
+                    tail = self._tail_log()
+                    raise RuntimeError(
+                        f"llama-server exited early with code {self.proc.returncode}.\n"
+                        f"--- llama-server log ---\n{tail}"
+                    )
+                try:
+                    with urllib.request.urlopen(health_url, timeout=2) as resp:
+                        if resp.status == 200:
+                            return self
+                except Exception:
+                    time.sleep(1.0)
+            self._log_file.flush()
+            tail = self._tail_log()
+            raise TimeoutError(
+                "Timed out waiting for llama-server to become ready (300s).\n"
+                f"--- llama-server log ---\n{tail}"
+            )
+        except Exception:
+            self.__exit__(None, None, None)
+            raise
 
     def chat(self, messages: list[dict[str, str]], max_tokens: int, temperature: float) -> str:
         url = f"http://127.0.0.1:{self.port}/v1/chat/completions"
@@ -207,6 +232,11 @@ class LlamaServerBackend:
                 self.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
+        if self._log_file:
+            try:
+                self._log_file.close()
+            except Exception:
+                pass
 
 
 class LlamaCppPythonBackend:
@@ -242,9 +272,9 @@ class LlamaCppPythonBackend:
         self.llm = None
 
 
-def _select_backend(args: argparse.Namespace, gguf_path: Path) -> Any:
+def _select_backend(args: argparse.Namespace, gguf_path: Path, run_dir: Path) -> Any:
     if args.backend == "llama-server" or (args.backend == "auto" and shutil.which("llama-server")):
-        return LlamaServerBackend(gguf_path, args.ctx_size, args.ngl, args.port)
+        return LlamaServerBackend(gguf_path, args.ctx_size, args.ngl, args.port, run_dir / "llama_server.log")
     try:
         import llama_cpp  # noqa: F401
         return LlamaCppPythonBackend(gguf_path, args.ctx_size, args.ngl)
@@ -381,7 +411,7 @@ def main() -> None:
     parser.add_argument("--order", choices=["AB", "BA"], default="AB", help="Execution order.")
     parser.add_argument("--backend", choices=["auto", "llama-server", "llama-cpp-python"], default="auto")
     parser.add_argument("--ctx-size", type=int, default=16384, help="Context size.")
-    parser.add_argument("--ngl", type=int, default=-1, help="GPU layers to offload (-1 = all).")
+    parser.add_argument("--ngl", type=int, default=99, help="GPU layers to offload (99 = all).")
     parser.add_argument("--max-tokens", type=int, default=4096, help="Max generation tokens.")
     parser.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature.")
     parser.add_argument("--port", type=int, default=18080, help="Local port for llama-server.")
@@ -433,7 +463,7 @@ def main() -> None:
     starting_commit = _git_head(args.repo)
     records: list[dict[str, Any]] = []
 
-    with _select_backend(args, args.gguf) as backend:
+    with _select_backend(args, args.gguf, run_dir) as backend:
         for idx, cond in enumerate(list(args.order), start=1):
             print(f"[{args.model}] Running condition {cond} ({idx}/2)...")
             rec = _run_condition(cond, idx, run_dir, args, starting_commit, backend)
