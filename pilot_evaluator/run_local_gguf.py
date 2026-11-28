@@ -43,7 +43,10 @@ from evaluate import evaluate_repo
 DEFAULT_PILOT_REPO = SCRIPT_DIR.parent / "pilot_repo"
 PROMPTS_DIR = SCRIPT_DIR / "prompts"
 RUNS_DIR = SCRIPT_DIR / "runs"
-DEFAULT_MODELS_DIR = Path(r"C:\Users\franc\.lmstudio\models\lmstudio-community")
+DEFAULT_MODELS_DIRS = [
+    Path(r"C:\Users\franc\.lmstudio\models\lmstudio-community"),
+    Path(r"D:\LLM_folder\lmstudio-community"),
+]
 
 FILE_BLOCK_RE = re.compile(
     r"===\s*FILE:\s*([^\n=]+?)\s*===\s*```[^\n]*\n(.*?)```",
@@ -74,13 +77,20 @@ def _git_diff(repo: Path) -> str:
     return res.stdout
 
 
-def _find_gguf_files(models_dir: Path) -> list[Path]:
-    if not models_dir.exists():
-        return []
-    return sorted(
-        p for p in models_dir.rglob("*.gguf")
-        if "mmproj" not in p.name.lower()
-    )
+def _find_gguf_files(models_dirs: list[Path]) -> list[Path]:
+    found: list[Path] = []
+    seen: set[Path] = set()
+    for models_dir in models_dirs:
+        if not models_dir.exists():
+            continue
+        for p in sorted(models_dir.rglob("*.gguf")):
+            if "mmproj" in p.name.lower():
+                continue
+            resolved = p.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                found.append(p)
+    return found
 
 
 def _collect_repo_context(repo: Path) -> str:
@@ -356,7 +366,13 @@ def _run_condition(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run A-B pilot directly on a local .gguf model.")
-    parser.add_argument("--models-dir", type=Path, default=DEFAULT_MODELS_DIR, help="Directory to scan for .gguf files.")
+    parser.add_argument(
+        "--models-dir",
+        type=Path,
+        action="append",
+        default=None,
+        help="Directory to scan for .gguf files (can be passed multiple times). Defaults to C: and D: lmstudio-community folders.",
+    )
     parser.add_argument("--list", action="store_true", help="List available .gguf files and exit.")
     parser.add_argument("--gguf", type=Path, default=None, help="Explicit path to a .gguf model file.")
     parser.add_argument("--match", default="", help="Case-insensitive substring to pick a .gguf from --models-dir.")
@@ -371,10 +387,12 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=18080, help="Local port for llama-server.")
     args = parser.parse_args()
 
+    models_dirs: list[Path] = args.models_dir if args.models_dir else DEFAULT_MODELS_DIRS
+
     if args.list:
-        files = _find_gguf_files(args.models_dir)
+        files = _find_gguf_files(models_dirs)
         if not files:
-            print(f"No .gguf files found under {args.models_dir}")
+            print(f"No .gguf files found under: {', '.join(str(d) for d in models_dirs)}")
         for f in files:
             print(f)
         return
@@ -385,11 +403,14 @@ def main() -> None:
             print("Error: specify either --gguf <path> or --match <keyword> (or use --list).", file=sys.stderr)
             sys.exit(2)
         candidates = [
-            f for f in _find_gguf_files(args.models_dir)
+            f for f in _find_gguf_files(models_dirs)
             if args.match.lower() in str(f).lower()
         ]
         if not candidates:
-            print(f"Error: no .gguf file matching '{args.match}' in {args.models_dir}", file=sys.stderr)
+            print(
+                f"Error: no .gguf file matching '{args.match}' in {', '.join(str(d) for d in models_dirs)}",
+                file=sys.stderr,
+            )
             sys.exit(2)
         if len(candidates) > 1:
             print(f"Multiple .gguf files matched '{args.match}'. Picking first: {candidates[0]}")
