@@ -181,6 +181,7 @@ class LlamaServerBackend:
             text=True,
         )
         health_url = f"http://127.0.0.1:{self.port}/health"
+        t_start = time.perf_counter()
         deadline = time.time() + 300
         try:
             while time.time() < deadline:
@@ -194,8 +195,12 @@ class LlamaServerBackend:
                 try:
                     with urllib.request.urlopen(health_url, timeout=2) as resp:
                         if resp.status == 200:
+                            elapsed = time.perf_counter() - t_start
+                            print(f"\rModel loaded and ready in {elapsed:.1f}s.{' ' * 30}")
                             return self
                 except Exception:
+                    elapsed = time.perf_counter() - t_start
+                    print(f"\rLoading model... {elapsed:.0f}s elapsed", end="", flush=True)
                     time.sleep(1.0)
             self._log_file.flush()
             tail = self._tail_log()
@@ -207,13 +212,21 @@ class LlamaServerBackend:
             self.__exit__(None, None, None)
             raise
 
-    def chat(self, messages: list[dict[str, str]], max_tokens: int, temperature: float) -> str:
+    def chat(
+        self,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        temperature: float,
+        progress_prefix: str = "",
+        est_tokens: int = 1200,
+    ) -> str:
         url = f"http://127.0.0.1:{self.port}/v1/chat/completions"
         payload = json.dumps({
             "model": self.gguf_path.name,
             "messages": messages,
             "max_tokens": max_tokens,
             "temperature": temperature,
+            "stream": True,
         }).encode("utf-8")
         req = urllib.request.Request(
             url,
@@ -221,9 +234,49 @@ class LlamaServerBackend:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
+        chunks: list[str] = []
+        token_count = 0
+        t0 = time.perf_counter()
+        last_print = 0.0
         with urllib.request.urlopen(req, timeout=600) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        return data["choices"][0]["message"]["content"]
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data_str = line[5:].strip()
+                if data_str == "[DONE]":
+                    break
+                try:
+                    event = json.loads(data_str)
+                except json.JSONDecodeError:
+                    continue
+                delta = event.get("choices", [{}])[0].get("delta", {})
+                piece = delta.get("content") or delta.get("reasoning_content") or ""
+                if delta.get("content"):
+                    chunks.append(delta["content"])
+                if piece:
+                    token_count += 1
+                    now = time.perf_counter()
+                    if now - last_print >= 0.5:
+                        elapsed = now - t0
+                        tps = token_count / elapsed if elapsed > 0 else 0.0
+                        pct = min(99, int((token_count / max(est_tokens, 1)) * 100))
+                        rem_toks = max(0, est_tokens - token_count)
+                        eta_s = rem_toks / tps if tps > 0 else 0.0
+                        print(
+                            f"\r{progress_prefix} ~{pct:2d}% | {token_count} tok | {tps:.1f} tok/s | "
+                            f"elapsed {elapsed:.0f}s | ETA ~{eta_s:.0f}s   ",
+                            end="",
+                            flush=True,
+                        )
+                        last_print = now
+        elapsed = time.perf_counter() - t0
+        tps = token_count / elapsed if elapsed > 0 else 0.0
+        print(
+            f"\r{progress_prefix} 100% | {token_count} tok | {tps:.1f} tok/s | "
+            f"elapsed {elapsed:.1f}s{' ' * 20}"
+        )
+        return "".join(chunks)
 
     def __exit__(self, *_: Any) -> None:
         if self.proc and self.proc.poll() is None:
@@ -260,13 +313,51 @@ class LlamaCppPythonBackend:
         )
         return self
 
-    def chat(self, messages: list[dict[str, str]], max_tokens: int, temperature: float) -> str:
-        out = self.llm.create_chat_completion(
+    def chat(
+        self,
+        messages: list[dict[str, str]],
+        max_tokens: int,
+        temperature: float,
+        progress_prefix: str = "",
+        est_tokens: int = 1200,
+    ) -> str:
+        chunks: list[str] = []
+        token_count = 0
+        t0 = time.perf_counter()
+        last_print = 0.0
+        stream = self.llm.create_chat_completion(
             messages=messages,
             max_tokens=max_tokens,
             temperature=temperature,
+            stream=True,
         )
-        return out["choices"][0]["message"]["content"]
+        for event in stream:
+            delta = event.get("choices", [{}])[0].get("delta", {})
+            piece = delta.get("content") or ""
+            if piece:
+                chunks.append(piece)
+                token_count += 1
+                now = time.perf_counter()
+                if now - last_print >= 0.5:
+                    elapsed = now - t0
+                    tps = token_count / elapsed if elapsed > 0 else 0.0
+                    pct = min(99, int((token_count / max(est_tokens, 1)) * 100))
+                    rem_toks = max(0, est_tokens - token_count)
+                    eta_s = rem_toks / tps if tps > 0 else 0.0
+                    print(
+                        f"\r{progress_prefix} ~{pct:2d}% | {token_count} tok | {tps:.1f} tok/s | "
+                        f"elapsed {elapsed:.0f}s | ETA ~{eta_s:.0f}s   ",
+                        end="",
+                        flush=True,
+                    )
+                    last_print = now
+        elapsed = time.perf_counter() - t0
+        tps = token_count / elapsed if elapsed > 0 else 0.0
+        print(
+            f"\r{progress_prefix} 100% | {token_count} tok | {tps:.1f} tok/s | "
+            f"elapsed {elapsed:.1f}s{' ' * 20}"
+        )
+        return "".join(chunks)
 
     def __exit__(self, *_: Any) -> None:
         self.llm = None
@@ -337,7 +428,12 @@ def _run_condition(
     written_files: list[str] = []
     t0 = time.perf_counter()
     try:
-        response_text = backend.chat(messages, max_tokens=args.max_tokens, temperature=args.temperature)
+        response_text = backend.chat(
+            messages,
+            max_tokens=args.max_tokens,
+            temperature=args.temperature,
+            progress_prefix=f"[{args.model}] Cond {condition} ({pair_position}/2)",
+        )
         log_file.write_text(response_text, encoding="utf-8")
         written_files = _apply_file_blocks(response_text, work_repo)
     except Exception as exc:
