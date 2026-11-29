@@ -1,0 +1,19 @@
+diff --git a/src/reporting/policy.py b/src/reporting/policy.py
+index 060cd5d..993a874 100644
+--- a/src/reporting/policy.py
++++ b/src/reporting/policy.py
+@@ -7,6 +7,12 @@ from .models import Report
+ def visible_reports(user_groups: Iterable[str], reports: list[Report]) -> list[Report]:
+     """Return reports visible to a user with the given group memberships.
+ 
+-    Starting baseline: returns all reports without applying group filtering.
++    Returns only reports whose group is in user_groups.
++    Returns an empty list when user_groups is empty or reports is empty.
++    Preserves original input order and does not mutate any input arguments.
+     """
+-    return list(reports)
++    if not user_groups or not reports:
++        return []
++    
++    user_groups_set = set(user_groups)
++    return [report for report in reports if report.get("group") in user_groups_set]
