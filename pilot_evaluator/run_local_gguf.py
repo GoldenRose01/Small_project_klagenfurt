@@ -146,7 +146,7 @@ def _apply_file_blocks(response_text: str, work_repo: Path) -> list[str]:
 class LlamaServerBackend:
     """Runs llama-server directly on a .gguf file and queries its local HTTP API."""
 
-    def __init__(self, gguf_path: Path, ctx_size: int, ngl: int, port: int, log_path: Path) -> None:
+    def __init__(self, gguf_path: Path, ctx_size: int, ngl: int | None, port: int, log_path: Path) -> None:
         self.gguf_path = gguf_path
         self.ctx_size = ctx_size
         self.ngl = ngl
@@ -167,10 +167,11 @@ class LlamaServerBackend:
             "llama-server",
             "-m", str(self.gguf_path),
             "-c", str(self.ctx_size),
-            "-ngl", str(self.ngl),
             "--host", "127.0.0.1",
             "--port", str(self.port),
         ]
+        if self.ngl is not None:
+            cmd.extend(["-ngl", str(self.ngl)])
         print(f"Starting llama-server: {' '.join(cmd)}")
         print(f"Server log: {self.log_path}")
         self._log_file = self.log_path.open("w", encoding="utf-8", errors="replace")
@@ -506,8 +507,8 @@ def main() -> None:
     parser.add_argument("--repo", type=Path, default=DEFAULT_PILOT_REPO, help="Path to clean pilot_repo.")
     parser.add_argument("--order", choices=["AB", "BA"], default="AB", help="Execution order.")
     parser.add_argument("--backend", choices=["auto", "llama-server", "llama-cpp-python"], default="auto")
-    parser.add_argument("--ctx-size", type=int, default=16384, help="Context size.")
-    parser.add_argument("--ngl", type=int, default=99, help="GPU layers to offload (99 = all).")
+    parser.add_argument("--ctx-size", type=int, default=8192, help="Context size (default 8192).")
+    parser.add_argument("--ngl", type=int, default=None, help="GPU layers to offload (default: auto-fit by llama-server).")
     parser.add_argument("--max-tokens", type=int, default=4096, help="Max generation tokens.")
     parser.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature.")
     parser.add_argument("--port", type=int, default=18080, help="Local port for llama-server.")
