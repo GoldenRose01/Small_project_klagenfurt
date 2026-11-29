@@ -169,6 +169,7 @@ class LlamaServerBackend:
             "-c", str(self.ctx_size),
             "--host", "127.0.0.1",
             "--port", str(self.port),
+            "--load-mode", "none",
         ]
         if self.ngl is not None:
             cmd.extend(["-ngl", str(self.ngl)])
@@ -183,7 +184,7 @@ class LlamaServerBackend:
         )
         health_url = f"http://127.0.0.1:{self.port}/health"
         t_start = time.perf_counter()
-        deadline = time.time() + 300
+        deadline = time.time() + 900
         try:
             while time.time() < deadline:
                 if self.proc.poll() is not None:
@@ -206,7 +207,7 @@ class LlamaServerBackend:
             self._log_file.flush()
             tail = self._tail_log()
             raise TimeoutError(
-                "Timed out waiting for llama-server to become ready (300s).\n"
+                "Timed out waiting for llama-server to become ready (900s).\n"
                 f"--- llama-server log ---\n{tail}"
             )
         except Exception:
