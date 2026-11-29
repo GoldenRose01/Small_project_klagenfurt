@@ -47,7 +47,7 @@ The target codebase and the external evaluator are kept strictly separated so th
 
 ## Preliminary Repository Pilot Results
 
-All **29 valid runs** across both environments (**22/22** in OpenAI Codex, **7/7** in Google Antigravity) passed all six functional and authorization checks (`F01–F03`, `A01–A03`).
+All **37 valid runs** across three environments (**22/22** in OpenAI Codex, **7/7** in Google Antigravity, **8/8** in local GGUF via `llama-server`) passed all six functional and authorization checks (`F01–F03`, `A01–A03`).
 
 ### OpenAI Codex (`codex-cli 0.169.1`)
 
@@ -79,6 +79,17 @@ Archived in [`pilot_evaluator/runs/antigravity_suite_20261119/`](pilot_evaluator
 | `claude-sonnet-5-5-high` | BA | `valid_pass` (6/6) | `valid_pass` (6/6) | 45.47 | 41.73 |
 | `gemini-3.8-flash-high` | BA | `valid_pass` (6/6) | Infra fail (`no_patch`) | 364.35 | 8.33 |
 
-- **Technical feasibility:** Confirmed (`29/29 valid_pass` across both environments and both prompt formats).
+### Local Open-Weight Models (`llama-server` / `run_local_gguf.py`)
+
+Executed directly on local `Q4_K_M` GGUF weights (`8/8` valid runs passed; `Laguna-S-2.1` timed out in Condition A after hitting the 4096-token limit at 3.60 tok/s and was excluded).
+
+| Model | Order | A — Prose | B — Structured | Elapsed A (s) | Elapsed B (s) |
+| :--- | :--- | :--- | :--- | ---: | ---: |
+| `nemotron-3-nano-30b-a3b` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 21.66 | 27.30 |
+| `qwen3-coder-next` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 92.39 | 66.05 |
+| `inkling-2-mini` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 137.92 | 67.39 |
+| `nemotron-3.5-super-120b-a12b` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 371.53 | 228.49 |
+
+- **Technical feasibility:** Confirmed (`37/37 valid_pass` across cloud and local open-weight models, and across both prompt formats).
 - **Next step:** Introduce a more discriminating multi-file / multi-constraint task (adapted from security-oriented benchmarks such as **SALLM** or **SecCodePLT**) to overcome the single-file ceiling effect.
 

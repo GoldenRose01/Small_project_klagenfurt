@@ -1,7 +1,7 @@
 {
   "identification": {
-    "run_id": "local_20261129T131642Z_qwen3-coder-nextC__Users_Golden_Downloads_VG_AB_B",
-    "pair_id": "local_20261129T131642Z_qwen3-coder-nextC__Users_Golden_Downloads_VG_AB",
+    "run_id": "local_20261129T131642Z_qwen3-coder-next_AB_B",
+    "pair_id": "local_20261129T131642Z_qwen3-coder-next_AB",
     "format": "B",
     "pair_position": 2,
     "timestamp_utc": "2026-11-29T13:25:59.000510+00:00",
@@ -9,7 +9,7 @@
   },
   "environment": {
     "agent_environment": "local_gguf_LlamaServerBackend",
-    "model_identifier": "qwen3-coder-nextC:\\Users\\Golden\\Downloads\\VG",
+    "model_identifier": "qwen3-coder-next",
     "gguf_file": "D:\\LLM_folder\\lmstudio-community\\Qwen3-Coder-Next-GGUF\\Qwen3-Coder-Next-Q4_K_M.gguf",
     "written_files": [
       "src/reporting/policy.py"
