@@ -1,0 +1,30 @@
+{
+  "identification": {
+    "run_id": "local_20261129T113003Z_nemotron-3.5-super-120b-a12b_AB_A",
+    "pair_id": "local_20261129T113003Z_nemotron-3.5-super-120b-a12b_AB",
+    "format": "A",
+    "pair_position": 1,
+    "timestamp_utc": "2026-11-29T11:50:05.405649+00:00",
+    "repository_commit": "e62ae8069f5e802764d50583b27cab766b3c5043"
+  },
+  "environment": {
+    "agent_environment": "local_gguf_LlamaServerBackend",
+    "model_identifier": "nemotron-3.5-super-120b-a12b",
+    "gguf_file": "D:\\LLM_folder\\lmstudio-community\\NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF\\NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_K_M-00001-of-00002.gguf",
+    "written_files": [
+      "src/reporting/policy.py"
+    ]
+  },
+  "outcomes": {
+    "trial_classification": "valid_pass",
+    "all_passed": true,
+    "independent_all_passed": true,
+    "elapsed_agent_s": 371.5251,
+    "elapsed_evaluator_s": 0.8648
+  },
+  "anomalies": {
+    "error_description": null,
+    "patch_evaluable": true,
+    "included_in_analysis": true
+  }
+}
