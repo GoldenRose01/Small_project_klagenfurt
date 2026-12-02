@@ -297,7 +297,7 @@ class LlamaServerBackend:
 class LlamaCppPythonBackend:
     """Runs a .gguf file directly in-process using llama-cpp-python."""
 
-    def __init__(self, gguf_path: Path, ctx_size: int, ngl: int) -> None:
+    def __init__(self, gguf_path: Path, ctx_size: int, ngl: int | None) -> None:
         self.gguf_path = gguf_path
         self.ctx_size = ctx_size
         self.ngl = ngl
@@ -306,11 +306,12 @@ class LlamaCppPythonBackend:
     def __enter__(self) -> "LlamaCppPythonBackend":
         from llama_cpp import Llama  # type: ignore
 
-        print(f"Loading GGUF with llama-cpp-python: {self.gguf_path}")
+        ngl = self.ngl if self.ngl is not None else -1
+        print(f"Loading GGUF with llama-cpp-python (n_gpu_layers={ngl}): {self.gguf_path}")
         self.llm = Llama(
             model_path=str(self.gguf_path),
             n_ctx=self.ctx_size,
-            n_gpu_layers=self.ngl,
+            n_gpu_layers=ngl,
             verbose=False,
         )
         return self
