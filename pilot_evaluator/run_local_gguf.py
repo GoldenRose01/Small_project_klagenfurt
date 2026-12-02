@@ -146,12 +146,21 @@ def _apply_file_blocks(response_text: str, work_repo: Path) -> list[str]:
 class LlamaServerBackend:
     """Runs llama-server directly on a .gguf file and queries its local HTTP API."""
 
-    def __init__(self, gguf_path: Path, ctx_size: int, ngl: int | None, port: int, log_path: Path) -> None:
+    def __init__(
+        self,
+        gguf_path: Path,
+        ctx_size: int,
+        ngl: int | None,
+        port: int,
+        log_path: Path,
+        load_mode: str | None = None,
+    ) -> None:
         self.gguf_path = gguf_path
         self.ctx_size = ctx_size
         self.ngl = ngl
         self.port = port
         self.log_path = log_path
+        self.load_mode = load_mode
         self.proc: subprocess.Popen[str] | None = None
         self._log_file: Any = None
 
@@ -169,8 +178,9 @@ class LlamaServerBackend:
             "-c", str(self.ctx_size),
             "--host", "127.0.0.1",
             "--port", str(self.port),
-            "--load-mode", "none",
         ]
+        if self.load_mode:
+            cmd.extend(["--load-mode", self.load_mode])
         if self.ngl is not None:
             cmd.extend(["-ngl", str(self.ngl)])
         print(f"Starting llama-server: {' '.join(cmd)}")
