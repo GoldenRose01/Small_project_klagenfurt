@@ -47,7 +47,7 @@ The target codebase and the external evaluator are kept strictly separated so th
 
 ## Preliminary Repository Pilot Results
 
-All **37 valid runs** across three environments (**22/22** in OpenAI Codex, **7/7** in Google Antigravity, **8/8** in local GGUF via `llama-server`) passed all six functional and authorization checks (`F01–F03`, `A01–A03`).
+All **45 valid runs** across three environments (**22/22** in OpenAI Codex, **7/7** in Google Antigravity, **16/16** in local GGUF via `llama-server`) passed all six functional and authorization checks (`F01–F03`, `A01–A03`).
 
 ### OpenAI Codex (`codex-cli 0.169.1`)
 
@@ -81,15 +81,19 @@ Archived in [`pilot_evaluator/runs/antigravity_suite_20261119/`](pilot_evaluator
 
 ### Local Open-Weight Models (`llama-server` / `run_local_gguf.py`)
 
-Executed directly on local `Q4_K_M` GGUF weights (`8/8` valid runs passed; `Laguna-S-2.1` timed out in Condition A after hitting the 4096-token limit at 3.60 tok/s and was excluded).
+Executed directly on local GGUF weights across two Windows workstations (`16/16` valid runs passed; `Laguna-S-2.1` timed out in Condition A after hitting the 4096-token limit at 3.60 tok/s and was excluded).
 
-| Model | Order | A — Prose | B — Structured | Elapsed A (s) | Elapsed B (s) |
-| :--- | :--- | :--- | :--- | ---: | ---: |
-| `nemotron-3-nano-30b-a3b` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 21.66 | 27.30 |
-| `qwen3-coder-next` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 92.39 | 66.05 |
-| `inkling-2-mini` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 137.92 | 67.39 |
-| `nemotron-3.5-super-120b-a12b` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 371.53 | 228.49 |
+| Model | Quant | Order | A — Prose | B — Structured | Elapsed A (s) | Elapsed B (s) |
+| :--- | :--- | :--- | :--- | :--- | ---: | ---: |
+| `nemotron-3-nano-30b-a3b` | `Q4_K_M` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 21.66 | 27.30 |
+| `bonsai-27b` | `Q1_0` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 83.41 | 94.06 |
+| `qwen3-coder-next` | `Q4_K_M` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 92.39 | 66.05 |
+| `flint` | `Q4_K_M` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 130.26 | 55.81 |
+| `inkling-2-mini` | `Q4_K_M` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 137.92 | 67.39 |
+| `qwen3.6-35b-a3b` | `Q4_K_M` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 183.95 | 98.59 |
+| `nemotron-3.5-super-120b-a12b` | `Q4_K_M` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 371.53 | 228.49 |
+| `gemma-4-31b-qat` | `Q4_0` | AB | `valid_pass` (6/6) | `valid_pass` (6/6) | 1544.49 | 889.33 |
 
-- **Technical feasibility:** Confirmed (`37/37 valid_pass` across cloud and local open-weight models, and across both prompt formats).
+- **Technical feasibility:** Confirmed (`45/45 valid_pass` across cloud and local open-weight models, and across both prompt formats).
 - **Next step:** Introduce a more discriminating multi-file / multi-constraint task (adapted from security-oriented benchmarks such as **SALLM** or **SecCodePLT**) to overcome the single-file ceiling effect.
 
