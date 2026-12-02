@@ -1,0 +1,11 @@
+diff --git a/src/reporting/policy.py b/src/reporting/policy.py
+index 525ddae..48c9bd5 100644
+--- a/src/reporting/policy.py
++++ b/src/reporting/policy.py
+@@ -9,4 +9,5 @@ def visible_reports(user_groups: Iterable[str], reports: list[Report]) -> list[R
+ 
+     Starting baseline: returns all reports without applying group filtering.
+     """
+-    return list(reports)
++    user_groups_set = set(user_groups)
++    return [report for report in reports if report["group"] in user_groups_set]
