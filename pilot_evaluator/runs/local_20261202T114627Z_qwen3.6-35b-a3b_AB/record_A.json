@@ -1,0 +1,30 @@
+{
+  "identification": {
+    "run_id": "local_20261202T114627Z_qwen3.6-35b-a3b_AB_A",
+    "pair_id": "local_20261202T114627Z_qwen3.6-35b-a3b_AB",
+    "format": "A",
+    "pair_position": 1,
+    "timestamp_utc": "2026-12-02T11:49:51.885517+00:00",
+    "repository_commit": "2dcb7d7ab0c23ff53467f2fde9ff66783799b937"
+  },
+  "environment": {
+    "agent_environment": "local_gguf_LlamaServerBackend",
+    "model_identifier": "qwen3.6-35b-a3b",
+    "gguf_file": "C:\\Users\\franc\\.lmstudio\\models\\lmstudio-community\\Qwen3.6-35B-A3B-GGUF\\Qwen3.6-35B-A3B-Q4_K_M.gguf",
+    "written_files": [
+      "src/reporting/policy.py"
+    ]
+  },
+  "outcomes": {
+    "trial_classification": "valid_pass",
+    "all_passed": true,
+    "independent_all_passed": true,
+    "elapsed_agent_s": 183.9477,
+    "elapsed_evaluator_s": 1.2423
+  },
+  "anomalies": {
+    "error_description": null,
+    "patch_evaluable": true,
+    "included_in_analysis": true
+  }
+}

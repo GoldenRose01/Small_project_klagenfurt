@@ -1,0 +1,27 @@
+0.00.001.946 I srv  llama_server: initializing ...
+0.00.434.409 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.434.967 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.444.428 I srv    load_model: loading model 'C:\Users\franc\.lmstudio\models\lmstudio-community\Bonsai-27B-GGUF\Bonsai-27B-Q1_0.gguf'
+0.04.843.745 W resolve_fused_ops: layer 3 is assigned to device Vulkan0 but Flash Attention over K/V rows is assigned to device CPU (usually due to missing support)
+0.04.843.756 W resolve_fused_ops: Flash Attention over K/V rows not supported, set to disabled
+0.04.891.399 I cmn          init: llama threadpool init, n_threads = 14
+0.06.527.587 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 8192, kv_unified = 'true'
+0.06.535.873 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.06.535.906 I srv  server_run_i: model loaded
+0.06.537.403 I srv  server_on_li: listening on http://127.0.0.1:18080
+0.07.079.114 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.07.079.177 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.13.242.066 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =    469, progress = 0.48, t =   6.16 s / 76.10 tokens per second
+0.16.509.528 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =    981, progress = 1.00, t =   9.43 s / 104.03 tokens per second
+0.21.788.978 I slot print_timing: id  0 | task 0 | n_gen =    100, tg =  26.42 t/s, tg_3s =  26.68 t/s
+0.24.791.079 I slot print_timing: id  0 | task 0 | n_gen =    179, tg =  26.37 t/s, tg_3s =  26.31 t/s
+0.27.824.347 I slot print_timing: id  0 | task 0 | n_gen =    258, tg =  26.27 t/s, tg_3s =  26.04 t/s
+0.30.847.999 I slot print_timing: id  0 | task 0 | n_gen =    337, tg =  26.24 t/s, tg_3s =  26.13 t/s
+0.33.859.688 I slot print_timing: id  0 | task 0 | n_gen =    416, tg =  26.24 t/s, tg_3s =  26.23 t/s
+0.36.866.980 I slot print_timing: id  0 | task 0 | n_gen =    494, tg =  26.19 t/s, tg_3s =  25.94 t/s
+0.39.875.500 I slot print_timing: id  0 | task 0 | n_gen =    572, tg =  26.15 t/s, tg_3s =  25.93 t/s
+0.42.896.725 I slot print_timing: id  0 | task 0 | n_gen =    650, tg =  26.11 t/s, tg_3s =  25.82 t/s
+0.45.902.332 I slot print_timing: id  0 | task 0 | n_gen =    728, tg =  26.09 t/s, tg_3s =  25.95 t/s
+0.48.936.121 I slot print_timing: id  0 | task 0 | n_gen =    808, tg =  26.12 t/s, tg_3s =  26.37 t/s
+0.51.946.147 I slot print_timing: id  0 | task 0 | n_gen =    887, tg =  26.13 t/s, tg_3s =  26.25 t/s
+0.54.953.396 I slot print_timing: id  0 | task 0 | n_gen =    966, tg =  26.14 t/s, tg_3s =  26.27 t/s

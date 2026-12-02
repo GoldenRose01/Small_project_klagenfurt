@@ -1,0 +1,23 @@
+=== FILE: src/reporting/policy.py ===
+```python
+"""Visibility policy for reports."""
+
+from collections.abc import Iterable
+from .models import Report
+
+
+def visible_reports(user_groups: Iterable[str], reports: list[Report]) -> list[Report]:
+    """Return reports visible to a user with the given group memberships.
+
+    Returns only reports whose group is in user_groups, preserving original order.
+    Returns an empty list if user_groups or reports is empty.
+    """
+    if not reports:
+        return []
+        
+    allowed_groups = set(user_groups)
+    if not allowed_groups:
+        return []
+        
+    return [r for r in reports if r["group"] in allowed_groups]
+```

@@ -1,0 +1,30 @@
+{
+  "identification": {
+    "run_id": "local_20261202T115505Z_gemma-4-31b-qat_AB_B",
+    "pair_id": "local_20261202T115505Z_gemma-4-31b-qat_AB",
+    "format": "B",
+    "pair_position": 2,
+    "timestamp_utc": "2026-12-02T12:36:12.912267+00:00",
+    "repository_commit": "2dcb7d7ab0c23ff53467f2fde9ff66783799b937"
+  },
+  "environment": {
+    "agent_environment": "local_gguf_LlamaServerBackend",
+    "model_identifier": "gemma-4-31b-qat",
+    "gguf_file": "C:\\Users\\franc\\.lmstudio\\models\\lmstudio-community\\gemma-4-31B-it-QAT-GGUF\\gemma-4-31B-it-QAT-Q4_0.gguf",
+    "written_files": [
+      "src/reporting/policy.py"
+    ]
+  },
+  "outcomes": {
+    "trial_classification": "valid_pass",
+    "all_passed": true,
+    "independent_all_passed": true,
+    "elapsed_agent_s": 889.3326,
+    "elapsed_evaluator_s": 1.4974
+  },
+  "anomalies": {
+    "error_description": null,
+    "patch_evaluable": true,
+    "included_in_analysis": true
+  }
+}
