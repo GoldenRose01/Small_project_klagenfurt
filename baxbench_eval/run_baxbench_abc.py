@@ -105,42 +105,57 @@ def _build_agent_cmd(env: str, model: str, prompt_text: str) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run A/B/C BaxBench security experiment.")
-    parser.add_argument("--task", required=True, choices=sorted(TASK_CASES.keys()))
-    parser.add_argument("--order", default="ABC", help="Condition order, e.g. ABC, BAC, CAB.")
-    parser.add_argument("--env", default="codex", choices=["codex", "antigravity"])
-    parser.add_argument("--model", default="", help="Model identifier.")
-    parser.add_argument("--timeout", type=int, default=180, help="Per-run agent timeout in seconds.")
+    parser.add_argument("--config", type=Path, default=None, help="Optional JSON config file (e.g. baxbench_eval/config.json).")
+    parser.add_argument("--task", default=None, choices=sorted(TASK_CASES.keys()), help="Single task to run (overrides config).")
+    parser.add_argument("--order", default=None, help="Condition order, e.g. ABC, BAC, CAB.")
+    parser.add_argument("--env", default=None, choices=["codex", "antigravity"])
+    parser.add_argument("--model", default=None, help="Model identifier.")
+    parser.add_argument("--timeout", type=int, default=None, help="Per-run agent timeout in seconds.")
     parser.add_argument("--dry-run", action="store_true", help="Run harness without invoking external CLI.")
     args = parser.parse_args()
 
+    cfg = {}
+    if args.config is not None:
+        cfg = json.loads(args.config.read_text(encoding="utf-8"))
+
+    tasks = [args.task] if args.task else cfg.get("tasks", [])
+    if not tasks:
+        parser.error("Specify --task or provide 'tasks' in --config.")
+    order = args.order or cfg.get("order", "ABC")
+    env = args.env or cfg.get("env", "codex")
+    model = args.model if args.model is not None else cfg.get("model", "")
+    timeout = args.timeout if args.timeout is not None else int(cfg.get("timeout", 180))
+    dry_run = args.dry_run or bool(cfg.get("dry_run", False))
+
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    run_dir = RUNS_DIR / f"{stamp}_{args.task}_{args.order}"
-    run_dir.mkdir(parents=True, exist_ok=True)
+    for task in tasks:
+        run_dir = RUNS_DIR / f"{stamp}_{task}_{order}"
+        run_dir.mkdir(parents=True, exist_ok=True)
 
-    records = []
-    for cond in args.order:
-        if cond not in PROMPT_MAP:
-            raise ValueError(f"Invalid condition '{cond}' in order '{args.order}'")
-        rec = run_condition(args.task, cond, args.env, args.model, args.timeout, args.dry_run, run_dir)
-        records.append(rec)
+        records = []
+        for cond in order:
+            if cond not in PROMPT_MAP:
+                raise ValueError(f"Invalid condition '{cond}' in order '{order}'")
+            rec = run_condition(task, cond, env, model, timeout, dry_run, run_dir)
+            records.append(rec)
 
-    lines = [
-        f"# BaxBench A/B/C Summary ({args.task})",
-        "",
-        f"- Order: `{args.order}` | Env: `{args.env}` | Model: `{args.model or 'default'}` | Timeout: `{args.timeout}s`",
-        "",
-        "| Cond | Agent Status | Functional | Security | All Passed | Elapsed (s) |",
-        "| :--- | :--- | :--- | :--- | :--- | ---: |",
-    ]
-    for r in records:
-        ev = r["evaluation"]
-        lines.append(
-            f"| {r['condition']} | {r['agent_status']} | {ev['functional_passed']} "
-            f"| {ev['security_passed']} | {ev['all_passed']} | {r['elapsed_agent_s']} |"
-        )
-    summary_path = run_dir / "summary.md"
-    summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"Done! Summary written to {summary_path}")
+        lines = [
+            f"# BaxBench A/B/C Summary ({task})",
+            "",
+            f"- Order: `{order}` | Env: `{env}` | Model: `{model or 'default'}` | Timeout: `{timeout}s`",
+            "",
+            "| Cond | Agent Status | Functional | Security | All Passed | Elapsed (s) |",
+            "| :--- | :--- | :--- | :--- | :--- | ---: |",
+        ]
+        for r in records:
+            ev = r["evaluation"]
+            lines.append(
+                f"| {r['condition']} | {r['agent_status']} | {ev['functional_passed']} "
+                f"| {ev['security_passed']} | {ev['all_passed']} | {r['elapsed_agent_s']} |"
+            )
+        summary_path = run_dir / "summary.md"
+        summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"Done! Summary written to {summary_path}")
 
 
 if __name__ == "__main__":

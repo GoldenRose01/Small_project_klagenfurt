@@ -1,0 +1,13 @@
+{
+  "tasks": [
+    "task_01_auth_access",
+    "task_02_sql_injection",
+    "task_03_path_traversal"
+  ],
+  "order": "ABC",
+  "env": "codex",
+  "model": "",
+  "timeout": 180,
+  "eval_timeout": 5.0,
+  "dry_run": false
+}
