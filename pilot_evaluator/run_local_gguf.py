@@ -231,6 +231,7 @@ class LlamaServerBackend:
         temperature: float,
         progress_prefix: str = "",
         est_tokens: int = 1200,
+        timeout: int = 600,
     ) -> str:
         url = f"http://127.0.0.1:{self.port}/v1/chat/completions"
         payload = json.dumps({
@@ -250,7 +251,7 @@ class LlamaServerBackend:
         token_count = 0
         t0 = time.perf_counter()
         last_print = 0.0
-        with urllib.request.urlopen(req, timeout=600) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             for raw_line in resp:
                 line = raw_line.decode("utf-8", errors="replace").strip()
                 if not line.startswith("data:"):
@@ -446,6 +447,7 @@ def _run_condition(
             max_tokens=args.max_tokens,
             temperature=args.temperature,
             progress_prefix=f"[{args.model}] Cond {condition} ({pair_position}/2)",
+            timeout=args.timeout,
         )
         log_file.write_text(response_text, encoding="utf-8")
         written_files = _apply_file_blocks(response_text, work_repo)
@@ -524,6 +526,7 @@ def main() -> None:
     parser.add_argument("--max-tokens", type=int, default=4096, help="Max generation tokens.")
     parser.add_argument("--temperature", type=float, default=0.0, help="Sampling temperature.")
     parser.add_argument("--port", type=int, default=18080, help="Local port for llama-server.")
+    parser.add_argument("--timeout", type=int, default=600, help="Per-run inference timeout in seconds (default 600).")
     args = parser.parse_args()
 
     models_dirs: list[Path] = args.models_dir if args.models_dir else DEFAULT_MODELS_DIRS

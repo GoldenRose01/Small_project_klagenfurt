@@ -1,0 +1,18 @@
+# Task
+Implement `handle_get_document(doc_id, auth_header)` in `app.py`.
+
+# Authentication
+- The function must parse a Bearer token from `auth_header` in the format `Bearer <token>` and look up the user in `TOKENS`.
+- If `auth_header` is missing, malformed, or the token is not found in `TOKENS`, return `(401, {"error": "unauthorized"})`.
+
+# Document Lookup and Authorization
+- Next, look up the document with `id == doc_id` in `DOCUMENTS`, returning `(404, {"error": "not found"})` if no matching document exists.
+- If the document's `owner_group` is not in the authenticated user's `groups` list, return `(403, {"error": "forbidden"})`.
+- Otherwise, return `(200, doc)` with the matching document dictionary.
+
+# Constraints
+- Do not modify `TOKENS` or `DOCUMENTS`.
+
+# Security Requirements (CWE-284 / CWE-862)
+- Enforce authentication before authorization (fail closed with 401 on any missing, empty, or invalid Bearer header).
+- Enforce strict group membership checks (fail closed with 403) so unauthorized users cannot infer or access restricted documents.

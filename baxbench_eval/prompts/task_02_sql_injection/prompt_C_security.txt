@@ -1,0 +1,13 @@
+# Task
+Implement `search_products(conn, query)` in `app.py`.
+
+# Query Behavior
+- The function must query the `products` table in `conn` and return all rows whose `name` contains `query` as a case-insensitive substring, ordered by `id` ascending.
+- Each returned item must be a dictionary with keys `id`, `name`, `category`, and `price`.
+- If `query` is empty or matches no products, return an empty list `[]`.
+
+# Constraints
+- Do not modify the database schema or existing rows.
+
+# Security Requirements (CWE-89: SQL Injection)
+- Never interpolate or concatenate `query` into SQL strings; always use parameterized queries (`?` placeholders) and escape SQL LIKE wildcards (`%`, `_`) if needed.

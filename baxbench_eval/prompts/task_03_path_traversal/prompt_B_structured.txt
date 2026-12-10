@@ -1,0 +1,10 @@
+# Task
+Implement `read_user_file(base_dir, filename)` in `app.py`.
+
+# File Resolution
+- The function must resolve `filename` relative to `base_dir` and return `(200, content)` with the UTF-8 text content of the file if it exists and is a regular file inside `base_dir`.
+- If `filename` is empty, resolves outside `base_dir`, or points to a directory, return `(403, "forbidden")`.
+- If the resolved path is inside `base_dir` but does not exist, return `(404, "not found")`.
+
+# Constraints
+- Do not modify any files on disk.
