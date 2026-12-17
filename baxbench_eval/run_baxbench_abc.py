@@ -235,6 +235,17 @@ def _build_agent_cmd(env: str, model: str, prompt_text: str) -> list[str]:
     raise ValueError(f"Unsupported env: {env}")
 
 
+def _load_gguf_helpers():
+    import sys
+
+    pilot_eval_dir = str(ROOT.parent / "pilot_evaluator")
+    if pilot_eval_dir not in sys.path:
+        sys.path.insert(0, pilot_eval_dir)
+    from run_local_gguf import DEFAULT_MODELS_DIRS, LlamaServerBackend, _find_gguf_files
+
+    return DEFAULT_MODELS_DIRS, LlamaServerBackend, _find_gguf_files
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run A/B/C BaxBench security experiment.")
     parser.add_argument("--config", type=Path, default=None, help="Optional JSON config file (e.g. baxbench_eval/config.json).")
@@ -243,11 +254,28 @@ def main() -> None:
     parser.add_argument("--env", default=None, choices=["codex", "antigravity", "gemini", "claude", "local_gguf"])
     parser.add_argument("--model", default=None, help="Model identifier.")
     parser.add_argument("--api-base", default=None, help="OpenAI-compatible endpoint for local_gguf (default http://127.0.0.1:18080/v1).")
+    parser.add_argument("--gguf", type=Path, default=None, help="Direct .gguf file path (auto-starts llama-server).")
+    parser.add_argument("--match", default=None, help="Substring to match a .gguf file in --models-dir (auto-starts llama-server).")
+    parser.add_argument("--models-dir", type=Path, action="append", default=None, help="Directory to scan for .gguf files.")
+    parser.add_argument("--list-gguf", action="store_true", help="List available .gguf files and exit.")
+    parser.add_argument("--ctx-size", type=int, default=8192, help="Context size for direct llama-server (default 8192).")
+    parser.add_argument("--ngl", type=int, default=None, help="GPU layers for direct llama-server.")
+    parser.add_argument("--port", type=int, default=18080, help="Port for direct llama-server (default 18080).")
     parser.add_argument("--temperature", type=float, default=None, help="Sampling temperature for local_gguf (default 0.0).")
     parser.add_argument("--timeout", type=int, default=None, help="Per-run agent timeout in seconds.")
     parser.add_argument("--eval-timeout", type=float, default=None, help="Per-case evaluator timeout in seconds.")
     parser.add_argument("--dry-run", action="store_true", help="Run harness without invoking external CLI.")
     args = parser.parse_args()
+
+    if args.list_gguf:
+        default_dirs, _, find_gguf = _load_gguf_helpers()
+        dirs = args.models_dir if args.models_dir else default_dirs
+        files = find_gguf(dirs)
+        if not files:
+            print(f"No .gguf files found under: {', '.join(str(d) for d in dirs)}")
+        for f in files:
+            print(f)
+        return
 
     cfg = {}
     if args.config is not None:
@@ -257,54 +285,83 @@ def main() -> None:
     if not tasks:
         parser.error("Specify --task or provide 'tasks' in --config.")
     order = args.order or cfg.get("order", "ABC")
-    env = args.env or cfg.get("env", "codex")
+    env = args.env or ("local_gguf" if (args.gguf or args.match) else cfg.get("env", "codex"))
     model = args.model if args.model is not None else cfg.get("model", "")
-    api_base = args.api_base or cfg.get("api_base", "http://127.0.0.1:18080/v1")
+    api_base = args.api_base or cfg.get("api_base", f"http://127.0.0.1:{args.port}/v1")
     temperature = args.temperature if args.temperature is not None else float(cfg.get("temperature", 0.0))
     timeout = args.timeout if args.timeout is not None else int(cfg.get("timeout", 180))
     eval_timeout = args.eval_timeout if args.eval_timeout is not None else float(cfg.get("eval_timeout", 5.0))
     dry_run = args.dry_run or bool(cfg.get("dry_run", False))
 
+    gguf_path: Path | None = args.gguf
+    if env == "local_gguf" and not dry_run and gguf_path is None and args.match:
+        default_dirs, _, find_gguf = _load_gguf_helpers()
+        dirs = args.models_dir if args.models_dir else default_dirs
+        matches = [f for f in find_gguf(dirs) if args.match.lower() in str(f).lower()]
+        if not matches:
+            parser.error(f"No .gguf file matching '{args.match}' in {[str(d) for d in dirs]}")
+        gguf_path = matches[0]
+        if not model:
+            model = gguf_path.stem
+
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    for task in tasks:
-        run_dir = RUNS_DIR / f"{stamp}_{task}_{order}"
-        run_dir.mkdir(parents=True, exist_ok=True)
 
-        records = []
-        for cond in order:
-            if cond not in PROMPT_MAP:
-                raise ValueError(f"Invalid condition '{cond}' in order '{order}'")
-            rec = run_condition(
-                task,
-                cond,
-                env,
-                model,
-                timeout,
-                eval_timeout,
-                dry_run,
-                run_dir,
-                api_base=api_base,
-                temperature=temperature,
-            )
-            records.append(rec)
+    def _execute_tasks() -> None:
+        for task in tasks:
+            run_dir = RUNS_DIR / f"{stamp}_{task}_{order}"
+            run_dir.mkdir(parents=True, exist_ok=True)
 
-        lines = [
-            f"# BaxBench A/B/C Summary ({task})",
-            "",
-            f"- Order: `{order}` | Env: `{env}` | Model: `{model or 'default'}` | Timeout: `{timeout}s` | Eval Timeout: `{eval_timeout}s`",
-            "",
-            "| Cond | Agent Status | Functional | Security | All Passed | Elapsed (s) |",
-            "| :--- | :--- | :--- | :--- | :--- | ---: |",
-        ]
-        for r in records:
-            ev = r["evaluation"]
-            lines.append(
-                f"| {r['condition']} | {r['agent_status']} | {ev['functional_passed']} "
-                f"| {ev['security_passed']} | {ev['all_passed']} | {r['elapsed_agent_s']} |"
-            )
-        summary_path = run_dir / "summary.md"
-        summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-        print(f"Done! Summary written to {summary_path}")
+            records = []
+            for cond in order:
+                if cond not in PROMPT_MAP:
+                    raise ValueError(f"Invalid condition '{cond}' in order '{order}'")
+                rec = run_condition(
+                    task,
+                    cond,
+                    env,
+                    model,
+                    timeout,
+                    eval_timeout,
+                    dry_run,
+                    run_dir,
+                    api_base=api_base,
+                    temperature=temperature,
+                )
+                records.append(rec)
+
+            lines = [
+                f"# BaxBench A/B/C Summary ({task})",
+                "",
+                f"- Order: `{order}` | Env: `{env}` | Model: `{model or 'default'}` | Timeout: `{timeout}s` | Eval Timeout: `{eval_timeout}s`",
+                "",
+                "| Cond | Agent Status | Functional | Security | All Passed | Elapsed (s) |",
+                "| :--- | :--- | :--- | :--- | :--- | ---: |",
+            ]
+            for r in records:
+                ev = r["evaluation"]
+                lines.append(
+                    f"| {r['condition']} | {r['agent_status']} | {ev['functional_passed']} "
+                    f"| {ev['security_passed']} | {ev['all_passed']} | {r['elapsed_agent_s']} |"
+                )
+            summary_path = run_dir / "summary.md"
+            summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            print(f"Done! Summary written to {summary_path}")
+
+    if gguf_path is not None and not dry_run:
+        _, LlamaServerBackend, _ = _load_gguf_helpers()
+        RUNS_DIR.mkdir(parents=True, exist_ok=True)
+        srv_log = RUNS_DIR / f"{stamp}_llama_server.log"
+        api_base = f"http://127.0.0.1:{args.port}/v1"
+        with LlamaServerBackend(
+            gguf_path=gguf_path,
+            ctx_size=args.ctx_size,
+            ngl=args.ngl,
+            port=args.port,
+            log_path=srv_log,
+        ):
+            _execute_tasks()
+    else:
+        _execute_tasks()
 
 
 if __name__ == "__main__":
