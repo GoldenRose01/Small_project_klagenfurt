@@ -184,19 +184,42 @@ def _run_local_gguf(
     return "no_patch", "No code block found in model output", content
 
 
+def _resolve_cli_cmd(cmd: list[str]) -> list[str]:
+    """Resolve CLI executable and wrap Windows .ps1/.cmd/.bat shims if needed."""
+    resolved = shutil.which(cmd[0])
+    if not resolved:
+        return cmd
+    lower = resolved.lower()
+    if lower.endswith(".ps1"):
+        return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", resolved, *cmd[1:]]
+    if lower.endswith((".cmd", ".bat")):
+        return ["cmd", "/c", resolved, *cmd[1:]]
+    return [resolved, *cmd[1:]]
+
+
 def _build_agent_cmd(env: str, model: str, prompt_text: str) -> list[str]:
     if env == "codex":
         cmd = ["codex", "exec", "--full-auto"]
         if model:
             cmd += ["--model", model]
         cmd.append(prompt_text)
-        return cmd
+        return _resolve_cli_cmd(cmd)
     if env == "antigravity":
         cmd = ["agy", "chat", "--no-interactive"]
         if model:
             cmd += ["--model", model]
         cmd.append(prompt_text)
-        return cmd
+        return _resolve_cli_cmd(cmd)
+    if env == "gemini":
+        cmd = ["gemini", "-p", prompt_text, "--yolo"]
+        if model:
+            cmd += ["--model", model]
+        return _resolve_cli_cmd(cmd)
+    if env == "claude":
+        cmd = ["claude", "-p", prompt_text, "--permission-mode", "bypassPermissions"]
+        if model:
+            cmd += ["--model", model]
+        return _resolve_cli_cmd(cmd)
     raise ValueError(f"Unsupported env: {env}")
 
 
@@ -205,7 +228,7 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=None, help="Optional JSON config file (e.g. baxbench_eval/config.json).")
     parser.add_argument("--task", default=None, choices=sorted(TASK_CASES.keys()), help="Single task to run (overrides config).")
     parser.add_argument("--order", default=None, help="Condition order, e.g. ABC, BAC, CAB.")
-    parser.add_argument("--env", default=None, choices=["codex", "antigravity", "local_gguf"])
+    parser.add_argument("--env", default=None, choices=["codex", "antigravity", "gemini", "claude", "local_gguf"])
     parser.add_argument("--model", default=None, help="Model identifier.")
     parser.add_argument("--api-base", default=None, help="OpenAI-compatible endpoint for local_gguf (default http://127.0.0.1:18080/v1).")
     parser.add_argument("--temperature", type=float, default=None, help="Sampling temperature for local_gguf (default 0.0).")
