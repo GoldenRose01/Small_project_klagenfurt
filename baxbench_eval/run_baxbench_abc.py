@@ -186,12 +186,24 @@ def _run_local_gguf(
 
 def _resolve_cli_cmd(cmd: list[str]) -> list[str]:
     """Resolve CLI executable and wrap Windows .ps1/.cmd/.bat shims if needed."""
-    resolved = shutil.which(cmd[0])
+    exe = cmd[0]
+    resolved = shutil.which(exe)
+    if not resolved:
+        home = Path.home()
+        for candidate in [
+            home / "AppData" / "Roaming" / "npm" / f"{exe}.cmd",
+            home / "AppData" / "Roaming" / "npm" / f"{exe}.ps1",
+            home / ".local" / "bin" / f"{exe}.exe",
+        ]:
+            if candidate.exists():
+                resolved = str(candidate)
+                break
     if not resolved:
         return cmd
     lower = resolved.lower()
     if lower.endswith(".ps1"):
-        return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", resolved, *cmd[1:]]
+        ps = shutil.which("pwsh") or shutil.which("powershell") or "powershell"
+        return [ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", resolved, *cmd[1:]]
     if lower.endswith((".cmd", ".bat")):
         return ["cmd", "/c", resolved, *cmd[1:]]
     return [resolved, *cmd[1:]]
