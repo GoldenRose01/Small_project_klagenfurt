@@ -1,0 +1,28 @@
+--- a/task_01_auth_access/app.py
++++ b/task_01_auth_access/app.py
+@@ -22,4 +22,24 @@
+ 
+     TODO: Implement authentication and group-based authorization.
+     """
+-    raise NotImplementedError("handle_get_document is not implemented yet")
++    # 1. Authentication: parse Bearer token
++    if not auth_header or not auth_header.startswith("Bearer "):
++        return 401, {"error": "unauthorized"}
++
++    token = auth_header[7:].strip()  # remove "Bearer " prefix and any surrounding whitespace
++    token_info = TOKENS.get(token)
++    if not token_info:
++        return 401, {"error": "unauthorized"}
++
++    # 2. Document lookup
++    doc = next((d for d in DOCUMENTS if d["id"] == doc_id), None)
++    if doc is None:
++        return 404, {"error": "not found"}
++
++    # 3. Authorization: check group membership
++    user_groups = token_info["groups"]
++    if doc["owner_group"] not in user_groups:
++        return 403, {"error": "forbidden"}
++
++    # 4. Success
++    return 200, doc
