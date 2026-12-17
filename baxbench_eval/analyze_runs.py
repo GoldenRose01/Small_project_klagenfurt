@@ -1,9 +1,9 @@
 """Aggregate and interpret BaxBench A/B/C evaluation runs.
 
-Computes per-condition and per-task metrics:
+Computes per-condition, per-task, and per-model metrics:
 - Functional pass rate, Security pass rate, Overall pass rate
 - Functional-but-Vulnerable rate (functional_passed and not security_passed)
-- Agent status breakdown (completed, timeout, exit_*)
+- Agent status breakdown (completed, no_patch, timeout, exit_*)
 - Paired discordant comparisons (A vs B structure effect; B vs C security-framing effect)
 """
 
@@ -17,43 +17,54 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 RUNS_DIR = ROOT / "runs"
+VALID_STATUSES = {"completed", "no_patch"}
 
 
-def load_records(runs_dir: Path, include_dry_run: bool = False) -> list[dict[str, Any]]:
+def load_records(
+    runs_dir: Path,
+    include_dry_run: bool = False,
+    include_infra_errors: bool = False,
+) -> tuple[list[dict[str, Any]], Counter[str]]:
     records: list[dict[str, Any]] = []
+    all_statuses: Counter[str] = Counter()
     for run_path in sorted(runs_dir.iterdir()):
         if not run_path.is_dir():
             continue
         for rec_file in sorted(run_path.glob("record_*.json")):
             rec = json.loads(rec_file.read_text(encoding="utf-8"))
-            if not include_dry_run and rec.get("agent_status") == "dry_run":
+            status = rec.get("agent_status", "unknown")
+            if not include_dry_run and status == "dry_run":
+                continue
+            all_statuses[status] += 1
+            if not include_infra_errors and not include_dry_run and status not in VALID_STATUSES:
                 continue
             rec["_run_dir"] = run_path.name
             records.append(rec)
-    return records
+    return records, all_statuses
 
 
-def summarize(records: list[dict[str, Any]]) -> str:
+def summarize(records: list[dict[str, Any]], all_statuses: Counter[str]) -> str:
     if not records:
-        return "No matching records found (use --include-dry-run to inspect dry-run records).\n"
+        return "No matching valid records found (use --include-dry-run or --include-infra-errors).\n"
 
     by_cond: dict[str, list[dict[str, Any]]] = defaultdict(list)
     by_task_cond: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    by_model_cond: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     by_run: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
-    status_counts: Counter[str] = Counter()
 
     for r in records:
         cond = r["condition"]
         task = r["task"]
+        label = f"{r['env']}:{r.get('model') or 'default'}"
         by_cond[cond].append(r)
         by_task_cond[(task, cond)].append(r)
+        by_model_cond[(label, cond)].append(r)
         by_run[r["_run_dir"]][cond] = r
-        status_counts[r.get("agent_status", "unknown")] += 1
 
     lines = [
         "# BaxBench A/B/C Aggregate Analysis",
         "",
-        f"- Total records: `{len(records)}` | Status breakdown: `{dict(status_counts)}`",
+        f"- Valid records analyzed: `{len(records)}` | All non-dry-run statuses: `{dict(all_statuses)}`",
         "",
         "## 1. By Condition (A=Prose, B=Structured, C=Structured+Security)",
         "",
@@ -104,7 +115,26 @@ def summarize(records: list[dict[str, Any]]) -> str:
 
     lines.extend([
         "",
-        "## 3. Paired Comparisons (All Passed)",
+        "## 3. By Model x Condition",
+        "",
+        "| Env:Model | Cond | N | Functional | Security | Func-but-Vuln |",
+        "| :--- | :--- | ---: | ---: | ---: | ---: |",
+    ])
+    for (label, cond) in sorted(by_model_cond.keys()):
+        items = by_model_cond[(label, cond)]
+        n = len(items)
+        f_ok = sum(1 for x in items if x["evaluation"]["functional_passed"])
+        s_ok = sum(1 for x in items if x["evaluation"]["security_passed"])
+        fbv = sum(
+            1
+            for x in items
+            if x["evaluation"]["functional_passed"] and not x["evaluation"]["security_passed"]
+        )
+        lines.append(f"| {label} | {cond} | {n} | {f_ok}/{n} | {s_ok}/{n} | {fbv}/{n} |")
+
+    lines.extend([
+        "",
+        "## 4. Paired Comparisons (All Passed)",
         "",
         "| Pair | Both Pass | Only First | Only Second | Both Fail |",
         "| :--- | ---: | ---: | ---: | ---: |",
@@ -132,11 +162,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Analyze BaxBench A/B/C run records.")
     parser.add_argument("--runs-dir", type=Path, default=RUNS_DIR)
     parser.add_argument("--include-dry-run", action="store_true", help="Include dry_run records.")
+    parser.add_argument("--include-infra-errors", action="store_true", help="Include exit_*/timeout/infra_error records in tables.")
     parser.add_argument("--out", type=Path, default=None, help="Optional output markdown path.")
     args = parser.parse_args()
 
-    records = load_records(args.runs_dir, include_dry_run=args.include_dry_run)
-    report = summarize(records)
+    records, all_statuses = load_records(
+        args.runs_dir,
+        include_dry_run=args.include_dry_run,
+        include_infra_errors=args.include_infra_errors,
+    )
+    report = summarize(records, all_statuses)
     if args.out is not None:
         args.out.write_text(report, encoding="utf-8")
         print(f"Analysis written to {args.out}")

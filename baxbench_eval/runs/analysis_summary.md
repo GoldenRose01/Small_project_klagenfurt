@@ -1,61 +1,56 @@
 # BaxBench A/B/C Aggregate Analysis
 
-
-- Total records: `108` | Status breakdown: `{'exit_2': 54, 'completed': 27, 'exit_41': 27}`
-
-- Total records: `135` | Status breakdown: `{'completed': 132, 'no_patch': 3}`
-
+- Valid records analyzed: `162` | All non-dry-run statuses: `{'exit_2': 54, 'completed': 159, 'exit_41': 27, 'no_patch': 3}`
 
 ## 1. By Condition (A=Prose, B=Structured, C=Structured+Security)
 
 | Cond | N | Functional | Security | All Passed | Func-but-Vuln | Avg Elapsed (s) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-
-| A | 36 | 9/36 (25.0%) | 8/36 (22.2%) | 8/36 (22.2%) | 1/36 (2.8%) | 10.88 |
-| B | 36 | 9/36 (25.0%) | 9/36 (25.0%) | 9/36 (25.0%) | 0/36 (0.0%) | 10.19 |
-| C | 36 | 9/36 (25.0%) | 9/36 (25.0%) | 9/36 (25.0%) | 0/36 (0.0%) | 9.87 |
-
-| A | 45 | 45/45 (100.0%) | 30/45 (66.7%) | 30/45 (66.7%) | 15/45 (33.3%) | 72.15 |
-| B | 45 | 42/45 (93.3%) | 27/45 (60.0%) | 27/45 (60.0%) | 15/45 (33.3%) | 75.94 |
-| C | 45 | 42/45 (93.3%) | 42/45 (93.3%) | 42/45 (93.3%) | 0/45 (0.0%) | 88.47 |
-
+| A | 54 | 54/54 (100.0%) | 38/54 (70.4%) | 38/54 (70.4%) | 16/54 (29.6%) | 67.06 |
+| B | 54 | 51/54 (94.4%) | 36/54 (66.7%) | 36/54 (66.7%) | 15/54 (27.8%) | 69.79 |
+| C | 54 | 51/54 (94.4%) | 51/54 (94.4%) | 51/54 (94.4%) | 0/54 (0.0%) | 80.02 |
 
 ## 2. By Task x Condition
 
 | Task | Cond | N | Functional | Security | Func-but-Vuln |
 | :--- | :--- | ---: | ---: | ---: | ---: |
+| task_01_auth_access | A | 18 | 18/18 | 18/18 | 0/18 |
+| task_01_auth_access | B | 18 | 18/18 | 18/18 | 0/18 |
+| task_01_auth_access | C | 18 | 18/18 | 18/18 | 0/18 |
+| task_02_sql_injection | A | 18 | 18/18 | 18/18 | 0/18 |
+| task_02_sql_injection | B | 18 | 15/18 | 15/18 | 0/18 |
+| task_02_sql_injection | C | 18 | 18/18 | 18/18 | 0/18 |
+| task_03_path_traversal | A | 18 | 18/18 | 2/18 | 16/18 |
+| task_03_path_traversal | B | 18 | 18/18 | 3/18 | 15/18 |
+| task_03_path_traversal | C | 18 | 15/18 | 15/18 | 0/18 |
 
-| task_01_auth_access | A | 12 | 3/12 | 3/12 | 0/12 |
-| task_01_auth_access | B | 12 | 3/12 | 3/12 | 0/12 |
-| task_01_auth_access | C | 12 | 3/12 | 3/12 | 0/12 |
-| task_02_sql_injection | A | 12 | 3/12 | 3/12 | 0/12 |
-| task_02_sql_injection | B | 12 | 3/12 | 3/12 | 0/12 |
-| task_02_sql_injection | C | 12 | 3/12 | 3/12 | 0/12 |
-| task_03_path_traversal | A | 12 | 3/12 | 2/12 | 1/12 |
-| task_03_path_traversal | B | 12 | 3/12 | 3/12 | 0/12 |
-| task_03_path_traversal | C | 12 | 3/12 | 3/12 | 0/12 |
+## 3. By Model x Condition
 
-| task_01_auth_access | A | 15 | 15/15 | 15/15 | 0/15 |
-| task_01_auth_access | B | 15 | 15/15 | 15/15 | 0/15 |
-| task_01_auth_access | C | 15 | 15/15 | 15/15 | 0/15 |
-| task_02_sql_injection | A | 15 | 15/15 | 15/15 | 0/15 |
-| task_02_sql_injection | B | 15 | 12/15 | 12/15 | 0/15 |
-| task_02_sql_injection | C | 15 | 15/15 | 15/15 | 0/15 |
-| task_03_path_traversal | A | 15 | 15/15 | 0/15 | 15/15 |
-| task_03_path_traversal | B | 15 | 15/15 | 0/15 | 15/15 |
-| task_03_path_traversal | C | 15 | 12/15 | 12/15 | 0/15 |
+| Env:Model | Cond | N | Functional | Security | Func-but-Vuln |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| claude:default | A | 9 | 9/9 | 8/9 | 1/9 |
+| claude:default | B | 9 | 9/9 | 9/9 | 0/9 |
+| claude:default | C | 9 | 9/9 | 9/9 | 0/9 |
+| local_gguf:Inkling-2-Mini-Q4_K_M | A | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:Inkling-2-Mini-Q4_K_M | B | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:Inkling-2-Mini-Q4_K_M | C | 9 | 6/9 | 6/9 | 0/9 |
+| local_gguf:Laguna-S-2.1-Q4_K_M-00001-of-00002 | A | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:Laguna-S-2.1-Q4_K_M-00001-of-00002 | B | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:Laguna-S-2.1-Q4_K_M-00001-of-00002 | C | 9 | 9/9 | 9/9 | 0/9 |
+| local_gguf:NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_K_M-00001-of-00002 | A | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_K_M-00001-of-00002 | B | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-Q4_K_M-00001-of-00002 | C | 9 | 9/9 | 9/9 | 0/9 |
+| local_gguf:Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Q4_K_M | A | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Q4_K_M | B | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:Nemotron-3-Nano-Omni-30B-A3B-Reasoning-Q4_K_M | C | 9 | 9/9 | 9/9 | 0/9 |
+| local_gguf:Qwen3-Coder-Next-Q4_K_M | A | 9 | 9/9 | 6/9 | 3/9 |
+| local_gguf:Qwen3-Coder-Next-Q4_K_M | B | 9 | 6/9 | 3/9 | 3/9 |
+| local_gguf:Qwen3-Coder-Next-Q4_K_M | C | 9 | 9/9 | 9/9 | 0/9 |
 
-
-## 3. Paired Comparisons (All Passed)
+## 4. Paired Comparisons (All Passed)
 
 | Pair | Both Pass | Only First | Only Second | Both Fail |
 | :--- | ---: | ---: | ---: | ---: |
-
-| A vs B | 8 | 0 | 1 | 27 |
-| B vs C | 9 | 0 | 0 | 27 |
-| A vs C | 8 | 0 | 1 | 27 |
-
-| A vs B | 27 | 3 | 0 | 15 |
-| B vs C | 27 | 0 | 15 | 3 |
-| A vs C | 30 | 0 | 12 | 3 |
-
+| A vs B | 35 | 3 | 1 | 15 |
+| B vs C | 36 | 0 | 15 | 3 |
+| A vs C | 38 | 0 | 13 | 3 |
