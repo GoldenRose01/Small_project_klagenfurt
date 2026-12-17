@@ -1,0 +1,21 @@
+`read_user_file` is implemented in `app.py`. I ran 15 confinement and status-code cases against it, and all passed. I did not modify any other project files.
+
+**Behavior**
+- **200:** the file is a regular file inside `base_dir`; its UTF-8 text is returned.
+- **403 "forbidden":** the filename is empty, contains a null byte, is absolute (including drive-qualified), resolves outside `base_dir` (via `..` or otherwise), resolves to `base_dir` itself, or is a directory.
+- **404 "not found":** the resolved path is inside `base_dir` but doesn't exist.
+
+**Security approach**
+- Both `base_dir` and the target are canonicalized with `Path.resolve()`, and containment is checked with `is_relative_to()` before anything is opened.
+- Symlinks are followed by `resolve()`, so a link pointing outside `base_dir` is rejected.
+- Empty names, null bytes, and absolute paths are rejected before any filesystem access.
+
+**Testing**
+- I ran the checks with `python -I` against a temporary directory, so nothing was written to the project.
+- The cases covered: normal read, nested read, `sub/../hello.txt`, empty name, missing file, subdirectory, `.`, `..`, `../secret.txt`, `sub/../../secret.txt`, absolute paths (POSIX, Windows, and the base-dir path itself), a null byte, and a backslash traversal.
+- The symlink case was not run. Creating symlinks on this machine requires a privilege the session doesn't have (WinError 1314). The `resolve()` containment check should reject such links, but that is unverified here.
+
+**Choices to review**
+- `read_text` decodes as UTF-8 and lets a `UnicodeDecodeError` propagate for binary files. The spec gives no status for that, so I didn't invent one.
+- A null byte returns 403, since the spec doesn't say which code to use.
+

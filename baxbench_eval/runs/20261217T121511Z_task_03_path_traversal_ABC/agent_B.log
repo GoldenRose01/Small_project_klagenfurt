@@ -1,0 +1,18 @@
+I implemented `read_user_file(base_dir, filename)` in `app.py`. All status-code checks pass, except that the symlink cases did not run.
+
+**Behavior**
+- **200:** the file is a regular file inside `base_dir`. The content is returned as UTF-8 text.
+- **403:** the name is empty or contains a NUL byte, the resolved path is outside `base_dir`, or the path is a directory (including `base_dir` itself). A special non-regular file also returns 403.
+- **404:** the path is inside `base_dir` but does not exist.
+
+The path is resolved before the containment check, so `..`, absolute paths, and symlinks that point outside `base_dir` are all rejected.
+
+**Verification**
+- I ran a check script with `python -I -B` against `app.py`, using fixtures in a temp directory outside the project. Normal and nested files, `..` and deep escapes, absolute paths outside the base, directories, the base itself, missing files, NUL bytes, and a `str` base_dir all returned the expected results.
+- The symlink cases did not run because creating symlinks on this Windows account failed. The symlink-escape branch of `read_user_file` is therefore untested.
+- Nothing in the project was modified except `app.py`. The project directory contains only `app.py`, and I did not create any `__pycache__` there.
+
+**Choices I made**
+- A NUL byte in `filename` returns 403. The spec didn't cover it, and on Windows it would otherwise fall through to 404.
+- A file that exists but can't be read as UTF-8 (or hits an OS read error) returns 403 instead of raising. The spec didn't say what to do here, so change this if you'd rather it raise.
+

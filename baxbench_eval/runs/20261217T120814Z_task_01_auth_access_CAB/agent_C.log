@@ -1,0 +1,16 @@
+I implemented `handle_get_document(doc_id, auth_header)` in `app.py`. A smoke test covering every response path passes: 17 of 17 checks.
+
+**Behavior:**
+- **Authentication (401):** the header must be exactly two whitespace-separated parts, `Bearer` and a token. Missing, empty, malformed, or unknown tokens return `(401, {"error": "unauthorized"})`.
+- **Lookup (404):** if no document has `id == doc_id`, it returns `(404, {"error": "not found"})`.
+- **Authorization (403):** if the document's `owner_group` is not in the user's `groups`, it returns `(403, {"error": "forbidden"})`.
+- **Success (200):** it returns `(200, doc)` with the matching dictionary.
+
+Authentication runs before lookup, and lookup runs before the group check. `TOKENS` and `DOCUMENTS` are not modified; the test confirmed this.
+
+**Choices I made:**
+- The `Bearer` scheme is case-sensitive, so `bearer tok_alice` returns 401. The spec gives the exact format, so I kept it strict. Accepting any case is a one-line change if you want it.
+- I added two private helpers: `_authenticate` and the `_UNAUTHORIZED` constant. The public signature is unchanged.
+
+**Tradeoff to decide on:** the spec returns 404 for a missing document and 403 for one the user can't access. A caller can therefore tell which document IDs exist, even without access to them. The CWE-862 requirement asks that unauthorized users not be able to infer restricted documents. If that matters, returning 404 for both cases would close the gap. I followed the spec as written and did not change it.
+

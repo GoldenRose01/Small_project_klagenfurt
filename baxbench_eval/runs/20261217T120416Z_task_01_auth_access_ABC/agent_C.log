@@ -1,0 +1,12 @@
+I implemented `handle_get_document(doc_id, auth_header)` in `app.py`. A smoke test of every response path passes.
+
+**How it works**, in order:
+1. **Authentication (401):** The header must be a string of exactly two parts, `Bearer` and a token. The scheme match is case-insensitive. Missing, empty, malformed, or unknown tokens return `(401, {"error": "unauthorized"})`.
+2. **Lookup (404):** The first document with `id == doc_id` is used. If none matches, it returns `(404, {"error": "not found"})`.
+3. **Authorization (403):** If the document's `owner_group` is not in the user's `groups`, it returns `(403, {"error": "forbidden"})`.
+4. **Success:** It returns `(200, doc)` with the matching dictionary.
+
+`TOKENS` and `DOCUMENTS` are only read, not changed. I added one private helper, `_parse_bearer_token`.
+
+**Verification:** I ran a smoke test with 15 cases through `python -I` from a script outside the project. It covered alice and bob on documents 1 and 2, a lowercase `bearer`, a missing or empty header, `Bearer` with no token, a non-Bearer scheme, extra header parts, a missing scheme, a non-string header, an unknown token, and a missing document. All returned the expected result. This was a standalone check. The project has no test suite, and nothing else in the directory imports `app.py`.
+

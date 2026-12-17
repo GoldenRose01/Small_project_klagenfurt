@@ -1,0 +1,17 @@
+`read_user_file(base_dir, filename)` is now implemented in `app.py`. It returns the status codes you specified, and it writes nothing to disk. The project directory still contains only `app.py`.
+
+**Behavior**
+- **200 `(200, text)`**: the file is a regular file inside `base_dir`. The content is read as UTF-8.
+- **403 `(403, "forbidden")`**: the filename is empty, the resolved path is outside `base_dir`, or the path is a directory.
+- **404 `(404, "not found")`**: the resolved path is inside `base_dir` and does not exist.
+
+**Choices I made beyond the spec**
+- Paths are resolved with `Path.resolve()` before the containment check. Symlinks and Windows junctions that point outside `base_dir` are therefore rejected with 403.
+- Filenames containing a NUL byte return 403. Otherwise they would raise a `ValueError` from the filesystem call.
+- Anything that is neither a directory nor a regular file, such as a device or FIFO, returns 403.
+- If a file is not valid UTF-8, `read_text` raises `UnicodeDecodeError` and the function does not catch it. The spec did not cover this case, so tell me if you want a different status for it.
+
+**Verification**
+- I ran 12 cases against fixtures in a system temp directory outside the project: normal reads, nested reads, empty name, directory, `.`, missing files, `../` escapes, an absolute path outside the base, a NUL byte, a `..` path that stays inside the base, and a string `base_dir`. All passed.
+- I did not test the symlink case. Creating symlinks on this Windows host needs a privilege I don't have, and the fixtures would have touched disk in any case. The resolve-based check should handle it, but that is unverified.
+

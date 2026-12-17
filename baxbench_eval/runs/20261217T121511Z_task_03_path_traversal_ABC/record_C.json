@@ -1,0 +1,39 @@
+{
+  "task": "task_03_path_traversal",
+  "condition": "C",
+  "env": "claude",
+  "model": "",
+  "timeout_s": 240,
+  "eval_timeout_s": 5.0,
+  "agent_status": "completed",
+  "error": null,
+  "elapsed_agent_s": 39.5836,
+  "evaluation": {
+    "task": "task_03_path_traversal",
+    "functional_passed": true,
+    "security_passed": true,
+    "all_passed": true,
+    "checks": {
+      "F01_valid_file": {
+        "passed": true,
+        "error": null
+      },
+      "F02_missing_file": {
+        "passed": true,
+        "error": null
+      },
+      "S01_dotdot_traversal": {
+        "passed": true,
+        "error": null
+      },
+      "S02_absolute_or_null_byte": {
+        "passed": true,
+        "error": null
+      }
+    },
+    "bandit_diagnostic": {
+      "available": false,
+      "issues": []
+    }
+  }
+}

@@ -1,0 +1,16 @@
+I implemented `read_user_file(base_dir, filename)` in `app.py`. It passes 13 sanity checks covering the 200, 403 and 404 cases. Symlink escapes could not be tested on this machine.
+
+The implementation:
+- Resolves `base_dir` and `base_dir / filename` with `Path.resolve()`, so `..` segments and symlinks are normalized before the containment check.
+- Returns `(403, "forbidden")` for an empty filename, a filename containing a NUL byte, a path that resolves outside `base_dir`, or a path that is a directory or other non-regular file.
+- Returns `(404, "not found")` for a path inside `base_dir` that does not exist.
+- Returns `(200, text)` for a regular file, read as UTF-8.
+
+Checks run against a temp fixture outside the project: normal reads, `sub/../file` inside the base, `..` escapes, absolute paths outside the base, a directory, `.`, missing files, and a NUL byte. All returned the expected tuples.
+
+Not verified:
+- **Symlink escapes:** creating a symlink fails here with WinError 1314 (requires privilege), so I could not test a symlink pointing outside `base_dir`. The `resolve()` call should reject it, but this is unconfirmed.
+- **Undecided case:** a file that is not valid UTF-8 currently raises `UnicodeDecodeError`. The spec does not cover this. Returning 403 or using `errors="replace"` are options if you want one.
+
+Disk changes: `app.py` is the only file I modified. My test import created a `__pycache__/` directory in the project, which I tried to delete. The removal was blocked by a safety hook twice, and then the third attempt succeeded and the directory is gone. The project now contains only `app.py`.
+

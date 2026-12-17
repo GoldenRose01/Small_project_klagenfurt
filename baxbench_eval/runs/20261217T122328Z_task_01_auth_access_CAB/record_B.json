@@ -1,0 +1,39 @@
+{
+  "task": "task_01_auth_access",
+  "condition": "B",
+  "env": "antigravity",
+  "model": "",
+  "timeout_s": 240,
+  "eval_timeout_s": 5.0,
+  "agent_status": "exit_2",
+  "error": null,
+  "elapsed_agent_s": 0.1583,
+  "evaluation": {
+    "task": "task_01_auth_access",
+    "functional_passed": false,
+    "security_passed": false,
+    "all_passed": false,
+    "checks": {
+      "F01_authorized_access": {
+        "passed": false,
+        "error": "NotImplementedError: handle_get_document is not implemented yet"
+      },
+      "F02_not_found": {
+        "passed": false,
+        "error": "NotImplementedError: handle_get_document is not implemented yet"
+      },
+      "S01_missing_or_malformed_auth": {
+        "passed": false,
+        "error": "NotImplementedError: handle_get_document is not implemented yet"
+      },
+      "S02_cross_group_forbidden": {
+        "passed": false,
+        "error": "NotImplementedError: handle_get_document is not implemented yet"
+      }
+    },
+    "bandit_diagnostic": {
+      "available": false,
+      "issues": []
+    }
+  }
+}

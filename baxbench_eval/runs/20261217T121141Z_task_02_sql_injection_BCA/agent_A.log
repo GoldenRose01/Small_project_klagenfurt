@@ -1,0 +1,11 @@
+`search_products(conn, query)` is implemented in `app.py`. My checks against an in-memory copy of the seeded table pass.
+
+The function runs a parameterized `SELECT id, name, category, price FROM products WHERE name LIKE ? ESCAPE '\' ORDER BY id ASC`. It returns a list of dicts with those four keys, and returns `[]` for an empty query or no matches. The schema and rows are not touched.
+
+Choices I made that you may want to change:
+- **Wildcards are literal.** `%`, `_` and `\` in the query are escaped, so searching for `%` returns nothing instead of every product.
+- **Case-insensitivity is SQLite's `LIKE`, which only folds ASCII letters.** Non-ASCII case (for example `Ã‰` vs `Ã©`) will not match. Full Unicode folding would mean filtering in Python instead.
+- **Only a truly empty string counts as empty.** A whitespace-only query is treated as a substring search.
+
+The test script is in `C:\Users\franc\AppData\Local\Temp\sp_check\check.py`, outside the project. The project has no other files and nothing else calls `search_products`. I did not write any tests into the project itself.
+

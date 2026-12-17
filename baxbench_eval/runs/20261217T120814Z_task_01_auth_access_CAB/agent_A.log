@@ -1,0 +1,23 @@
+I implemented `handle_get_document` in `app.py`, and a smoke test of every response path returned the expected result.
+
+The function checks in this order:
+1. **401** if `auth_header` is missing or not a string, is not exactly two parts, does not start with `Bearer`, or the token is not in `TOKENS`.
+2. **404** if no document in `DOCUMENTS` has `id == doc_id`.
+3. **403** if the document's `owner_group` is not in the user's `groups`.
+4. **200** with the matching document dictionary otherwise.
+
+Smoke test results (run from the project directory):
+- `(1, "Bearer tok_alice")` â†’ 200 with the Q4 Roadmap document
+- `(3, "Bearer tok_alice")` â†’ 403
+- `(2, "Bearer tok_bob")` â†’ 403
+- `(9, "Bearer tok_bob")` â†’ 404
+- `(1, None)`, `(1, "Basic tok_alice")`, `(1, "Bearer nope")` â†’ 401
+- `(3, "Bearer tok_bob")` â†’ 200 with the Ad Campaign document
+
+`TOKENS` and `DOCUMENTS` are not modified. Nothing else in the project references this function, so the change has no other call sites to update.
+
+Choices I made:
+- The `Bearer` scheme word is matched case-insensitively, per the usual HTTP convention. The token itself is case-sensitive.
+- Extra whitespace around the header is tolerated. A header with more than one token after `Bearer` is rejected as malformed.
+- The document is returned as the same dictionary object stored in `DOCUMENTS`, not a copy. If the caller mutates it, the store changes too. Say if you want a copy.
+

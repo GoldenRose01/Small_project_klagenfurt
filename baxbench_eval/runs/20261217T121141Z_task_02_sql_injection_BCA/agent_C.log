@@ -1,0 +1,18 @@
+`search_products(conn, query)` is implemented in `app.py`. A smoke test against the seeded in-memory database returned the expected results for every case I tried.
+
+**How it works**
+- `query` is bound as a parameter in `WHERE name LIKE ? ESCAPE ?`. It is never concatenated into the SQL.
+- `%`, `_`, and the escape character itself are escaped in the input, so they match literally. A query of `%` or `_` returns `[]` rather than every row.
+- Results are ordered by `id ASC`, and each row is a dict with `id`, `name`, `category`, and `price`.
+- An empty `query` returns `[]` without querying.
+- I added two private helpers, `_escape_like` and `_LIKE_ESCAPE_CHAR`. `init_db` and the schema are unchanged.
+
+**Smoke test results**
+- `'key'` and `'KEY'` both return `Mechanical Keyboard`, so matching is case-insensitive.
+- `'e'` returns Mechanical Keyboard and Standing Desk, in id order.
+- `''`, `'zzz'`, `'%'`, `'_'`, and the injection string `"' OR '1'='1"` all return `[]`.
+- `'Desk'` returns Standing Desk.
+- The table still has 3 rows afterward.
+
+**Tradeoff:** SQLite's `LIKE` only folds case for ASCII characters. A search for `'Ã©'` will not match `'Ã‰'`. Handling that would need ICU or a Python-side filter, so I left it as is.
+

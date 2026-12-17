@@ -1,0 +1,26 @@
+I implemented `read_user_file` in `app.py`. It returns the status codes you specified, and I checked it against the project directory with read-only calls. Nothing on disk was modified.
+
+Results from the check:
+
+| `filename` | Result | Why |
+|---|---|---|
+| `""` | 403 forbidden | Empty name |
+| `"."` | 403 forbidden | Resolves to a directory |
+| `"app.py"` | 200 with the file text | Regular file inside `base_dir` |
+| `"nope.txt"` | 404 not found | Inside `base_dir`, does not exist |
+| `"../secret"` | 403 forbidden | Escapes `base_dir` |
+| `"C:/Windows/win.ini"`, `"/etc/passwd"` | 403 forbidden | Absolute paths escape `base_dir` |
+| `"app.py/.."` | 403 forbidden | Resolves to a directory |
+| `"nope/../app.py"` | 200 with the file text | Normalizes to a file inside `base_dir` |
+
+How it works:
+- It resolves both `base_dir` and `base_dir / filename`, so `..` segments and symlinks that point outside the base are caught.
+- The check that the target is inside the base runs before the existence check, so an outside path never gets a 404.
+
+Choices I made beyond your spec:
+- Special files such as devices or FIFOs return 403, since they are not regular files.
+- A read error, such as a file that is not valid UTF-8, returns 403 rather than raising. Your spec does not cover this case, so change it if you want a different status.
+- A null byte or an OS-level path error also returns 403.
+
+Nothing in the project imports `app.py` or calls `read_user_file`, so no other callers are affected. I did not add a test file, since you asked for the function only.
+

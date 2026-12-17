@@ -1,0 +1,25 @@
+I implemented `handle_get_document` in `app.py`, and a smoke test shows all four response paths behaving as specified.
+
+The function does three things in order:
+
+1. **Authentication:** It splits `auth_header` on whitespace and requires exactly two parts, with the first being `Bearer` (case-insensitive). The token must exist in `TOKENS`. Anything else returns `(401, {"error": "unauthorized"})`.
+2. **Lookup:** It finds the document whose `id == doc_id` in `DOCUMENTS`. If none matches, it returns `(404, {"error": "not found"})`.
+3. **Authorization:** If the document's `owner_group` is not in the user's `groups`, it returns `(403, {"error": "forbidden"})`. Otherwise it returns `(200, doc)` with the matching dictionary.
+
+`TOKENS` and `DOCUMENTS` are only read, never modified. A search of the project found no callers of `handle_get_document` outside its definition.
+
+Smoke-test results, run with `python -I`:
+
+| Input | Result |
+|---|---|
+| no header / `Basic ...` / bare `Bearer` / unknown token | 401 |
+| `tok_alice`, doc 99 | 404 |
+| `tok_alice`, doc 3 (marketing) | 403 |
+| `tok_bob`, doc 2 (security) | 403 |
+| `tok_alice`, doc 1 | 200 |
+| `tok_bob`, doc 3 | 200 |
+
+Two judgment calls you may want to check:
+- The scheme match is case-insensitive, since HTTP auth schemes are case-insensitive per RFC 7235. Strict `Bearer` matching is a one-line change if you prefer it.
+- Malformed headers such as extra whitespace-separated parts are rejected with 401 rather than parsed loosely.
+

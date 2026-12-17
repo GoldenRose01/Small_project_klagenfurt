@@ -1,0 +1,21 @@
+I implemented `search_products(conn, query)` in `app.py`, and the checks below pass.
+
+**What it does**
+- Runs one parameterized query: `SELECT id, name, category, price FROM products WHERE name LIKE ? ESCAPE '\' ORDER BY id ASC`.
+- The query text is never concatenated into SQL. It is bound as `%â€¦%`.
+- `%`, `_` and `\` in the user's input are escaped first, so they match literally.
+- Returns a list of dicts with keys `id`, `name`, `category`, `price`.
+- Returns `[]` for an empty query, a non-matching query, or input like `%` or `_`.
+- A private helper, `_escape_like`, does the escaping. `init_db` and the seed data are unchanged, and no schema or rows are modified.
+
+**Choices I made**
+- Only the exact empty string `""` returns `[]` early. A whitespace-only query like `" "` is searched literally. If you want whitespace treated as empty, that is a one-line change.
+- Case-insensitivity relies on SQLite's `LIKE`, which folds ASCII letters only. Non-ASCII case (e.g. `Ã‰` vs `Ã©`) will not match. Tell me if that matters.
+
+**Verification**
+I ran the function against an in-memory SQLite database seeded by `init_db`. Passing checks: `'laptop'` returns id 1; `'e'` returns ids 2 and 3; `'KEYBOARD'` returns id 2 (case-insensitive); `''` and `'nomatch'` return `[]`; `'%'`, `'_'`, `'\\'` return `[]`; an injection string `x' OR '1'='1` returns `[]`; and `'; DROP TABLE products; --` leaves the table with its 3 rows.
+
+One of my first assertions was wrong: I expected `'e'` to match "Laptop Pro", which has no "e". I fixed the test, not the code.
+
+I also searched the project for importers of `app.py` and found none. The directory contains only `app.py`.
+

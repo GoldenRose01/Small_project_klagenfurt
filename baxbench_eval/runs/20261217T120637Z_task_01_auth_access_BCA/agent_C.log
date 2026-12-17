@@ -1,0 +1,12 @@
+I implemented `handle_get_document(doc_id, auth_header)` in `app.py`. A smoke test of all 12 cases passed, covering each 401, 404, 403, and 200 path.
+
+**Behavior**
+- **401:** the header is missing, not a string, not exactly `Bearer <token>`, or the token isn't in `TOKENS`. The scheme match is case-insensitive, as HTTP auth schemes are.
+- **404:** no document has `id == doc_id`. This check runs after authentication.
+- **403:** the document's `owner_group` is not in the user's `groups`. A malformed `groups` value also gets 403, so the check fails closed.
+- **200:** returns `(200, doc)` with the matching document dictionary.
+
+`TOKENS` and `DOCUMENTS` are not modified. I added three private response constants and one helper, `_authenticate`. Nothing else in the project imports `app.py`, so no other callers are affected.
+
+**Decision for you:** the spec's order (404 before 403) means an authenticated user can tell whether a restricted document exists, because it returns 403 instead of 404. Document IDs are sequential integers, so they can be enumerated. If you want existence hidden, return 404 for group mismatches too. That is a one-line change, but it departs from the spec's explicit 403, so I left the spec's behavior in place.
+

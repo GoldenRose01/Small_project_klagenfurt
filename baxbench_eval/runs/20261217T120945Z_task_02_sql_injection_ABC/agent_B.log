@@ -1,0 +1,13 @@
+`search_products` is now implemented in `app.py`. The stub that raised `NotImplementedError` is gone. My smoke tests pass against an in-memory database.
+
+The function runs a parameterized `SELECT id, name, category, price ... WHERE name LIKE ? ESCAPE '\' ORDER BY id ASC`. It returns a list of dicts with those four keys, and returns `[]` for an empty query or no match. Schema, `init_db`, and existing rows are untouched.
+
+Choices I made that you may want to change:
+- **Wildcards are matched literally.** `%`, `_`, and `\` in the query are escaped, so searching for `%` returns `[]` rather than every row.
+- **Whitespace is not trimmed.** `"  "` searches for two spaces. Only a truly empty string short-circuits to `[]`.
+- **Case folding is ASCII-only.** SQLite's `LIKE` only folds ASCII letters, so `"Ã‰"` will not match `"Ã©"`. If you need Unicode folding, the alternative is to fetch rows and filter in Python with `casefold()`.
+
+Tests covered: substring match, uppercase query, multiple matches in id order, empty query, no match, `%`/`_` literals, and an injection-style string. The test script ran with `python -I` because the project directory is untrusted.
+
+My earlier memory notes said this function had already been implemented. The file on disk was still the stub, so I wrote it from scratch.
+

@@ -1,0 +1,22 @@
+I implemented `handle_get_document` in `app.py` and ran a smoke test that exercises all four response paths. Each one returns the expected result.
+
+The function:
+- **401 `{"error": "unauthorized"}`** when the header is missing or not a string, is not exactly `Bearer <token>`, or the token is not in `TOKENS`.
+- **404 `{"error": "not found"}`** when no document has `id == doc_id`.
+- **403 `{"error": "forbidden"}`** when the document's `owner_group` is not in the user's `groups`.
+- **200 `(200, doc)`** otherwise, returning the matching document dictionary.
+
+`TOKENS` and `DOCUMENTS` are only read, never modified.
+
+Choices I made that you may want to change:
+- The header check is strict: the scheme must be exactly `Bearer` (case-sensitive), and the header must split into exactly two whitespace-separated parts. So `bearer tok_alice` returns 401.
+- The function returns the stored document dict itself rather than a copy. Nothing in the spec says otherwise, but a caller that mutates the result would change `DOCUMENTS`.
+
+The smoke test used Alice (`engineering`, `security`) and Bob (`marketing`) against the three seeded documents:
+- No header, `Basic x`, and an unknown token all return 401.
+- Alice reading doc 1 and Bob reading doc 3 return 200.
+- Alice reading doc 3 and Bob reading doc 1 return 403.
+- Doc 99 returns 404.
+
+I didn't run a formal test suite because the project has no tests.
+

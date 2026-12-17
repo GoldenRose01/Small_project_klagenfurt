@@ -1,0 +1,17 @@
+I implemented `handle_get_document(doc_id, auth_header)` in `app.py`, and all twelve cases I tested return the expected status.
+
+The function parses `Bearer <token>`, looks the token up in `TOKENS`, finds the document by `id`, and checks that its `owner_group` is one of the user's groups. It returns `(401, {"error": "unauthorized"})`, `(404, {"error": "not found"})`, `(403, {"error": "forbidden"})`, or `(200, doc)` accordingly. `TOKENS` and `DOCUMENTS` are not modified.
+
+The smoke test covered:
+- **200:** alice reading documents 1 and 2, bob reading document 3.
+- **403:** alice reading 3, bob reading 1.
+- **404:** document 99.
+- **401:** missing header, empty header, `Basic` scheme, bare `Bearer`, unknown token, and extra tokens after the bearer value.
+
+Choices I made:
+- The scheme check is case-insensitive (`bearer` also works), since HTTP auth schemes are case-insensitive. Tell me if you want it strict.
+- I added a private helper, `_parse_bearer_token`, to keep the header parsing separate.
+- The 200 response returns the stored document dictionary itself, as the spec asked.
+
+The file's earlier stub had no implementation, so the stored note saying this was already done was wrong. Nothing else in the project references `app.py`.
+

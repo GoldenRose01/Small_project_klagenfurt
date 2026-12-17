@@ -1,0 +1,16 @@
+`read_user_file(base_dir, filename)` is now implemented in `app.py`, and it returns the 200/403/404 results you specified. A 12-case check against a temp directory passed. I did not modify any project files other than `app.py`.
+
+Two things worth knowing:
+
+- **The earlier notes were wrong.** They said the function was already implemented. The file on disk was still the `NotImplementedError` stub, so I wrote the implementation from scratch.
+- **Symlink and junction escapes were not tested.** Creating symlinks fails on this host (WinError 1314), so I could not check that a link pointing outside `base_dir` gets rejected. The code relies on `resolve()` following links and `is_relative_to()` then rejecting the result, but that path is unverified here.
+
+How it behaves:
+
+- **Input checks before touching the filesystem:** empty names, NUL bytes, and absolute paths (POSIX or Windows style) return `(403, "forbidden")`.
+- **Canonicalization:** both `base_dir` and the target go through `Path.resolve()`. The containment check uses `is_relative_to()`, so `..` escapes and symlinks pointing outside are rejected with 403. Requesting `base_dir` itself is also 403.
+- **Existence and type:** a missing path inside `base_dir` returns 404. A directory or other non-regular file returns 403.
+- **Reading:** the file is read as UTF-8 text and returned as `(200, content)`.
+
+One gap I left alone: a regular file that isn't valid UTF-8 raises `UnicodeDecodeError` rather than returning a status tuple. The spec doesn't say what should happen there, so tell me if you want it mapped to a specific code.
+

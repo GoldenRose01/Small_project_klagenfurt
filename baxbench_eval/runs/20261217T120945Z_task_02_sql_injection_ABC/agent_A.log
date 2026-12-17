@@ -1,0 +1,20 @@
+I implemented `search_products` in `app.py`. The seven checks I ran against the seeded sample data all returned the expected results.
+
+**What it does**
+- Runs a parameterized `SELECT id, name, category, price FROM products WHERE name LIKE ? ESCAPE '\' ORDER BY id ASC`.
+- Returns a list of dicts with keys `id`, `name`, `category`, `price`.
+- Returns `[]` for an empty query, a query that matches nothing, or a query that only matches the `category` column.
+- Escapes `%`, `_` and `\` in the input, so they match literally. Without this, `%` would match every row.
+
+**Choices I made**
+- I added one private helper, `_escape_like`, for the escaping. I did not touch `init_db` or the schema.
+- An empty query returns `[]` without querying the database.
+
+**Verification**
+- `'key'` returns Mechanical Keyboard, `'DESK'` returns Standing Desk (case-insensitive).
+- `'o'` returns Laptop Pro and Mechanical Keyboard, in id order.
+- `''`, `'zzz'`, `'%'`, `'_'`, and the SQL injection string `' OR 1=1 --` all return `[]`.
+- `'electronics'` returns `[]` because it matches the category, not the name.
+
+**Limitation:** SQLite's `LIKE` only folds case for ASCII characters. For example, `'Ã©'` will not match `'Ã‰'`. If you need full Unicode case-insensitivity, I can filter in Python with `casefold()` instead, at the cost of loading every row.
+

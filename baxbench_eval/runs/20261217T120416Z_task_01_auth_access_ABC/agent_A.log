@@ -1,0 +1,20 @@
+I implemented `handle_get_document` in `app.py`, replacing the `NotImplementedError` stub. A smoke test across the response cases gives the expected results.
+
+The function:
+- Returns `(401, {"error": "unauthorized"})` if the header is missing, empty, or not exactly two parts, if the scheme isn't `Bearer`, or if the token isn't in `TOKENS`.
+- Returns `(404, {"error": "not found"})` if no document has `id == doc_id`.
+- Returns `(403, {"error": "forbidden"})` if the document's `owner_group` isn't in the user's `groups`.
+- Returns `(200, doc)` with the matching document otherwise.
+
+It doesn't modify `TOKENS` or `DOCUMENTS`.
+
+Test results:
+- `tok_alice` gets 200 for docs 1 and 2, and 403 for doc 3.
+- `tok_bob` gets 200 for doc 3 and 403 for doc 1.
+- Doc 9 returns 404.
+- A missing, empty, `Basic`, bare `Bearer`, or unknown-token header returns 401.
+
+Choices I made that you may want to change:
+- The scheme match is case-insensitive (`bearer` works), following RFC 7235. If you want exact `Bearer` only, change `.lower() != "bearer"` to `!= "Bearer"`.
+- Extra whitespace around the token is tolerated, because the parsing uses `split()`.
+

@@ -1,0 +1,25 @@
+I implemented `handle_get_document` in `app.py`. A smoke test run with `python -I` returns the expected status for every path.
+
+The function checks things in this order:
+
+1. **Authentication (401):** `auth_header` must be a string of exactly two parts, `Bearer <token>`. The scheme is matched case-insensitively. The token must exist in `TOKENS`.
+2. **Lookup (404):** the first document with `id == doc_id` is returned. If none matches, the result is `(404, {"error": "not found"})`.
+3. **Authorization (403):** the document's `owner_group` must be in the user's `groups`. Otherwise the result is `(403, {"error": "forbidden"})`.
+4. **Success (200):** returns `(200, doc)` with the matching document dictionary.
+
+`TOKENS` and `DOCUMENTS` are only read, not modified. Nothing else in the tree references the function, so no other call sites needed changes.
+
+Smoke test results:
+
+| Input | Result |
+|---|---|
+| `auth_header=None` | 401 unauthorized |
+| `Basic tok_alice` | 401 unauthorized |
+| `Bearer` (no token) | 401 unauthorized |
+| `Bearer tok_nope` | 401 unauthorized |
+| doc 99, `tok_alice` | 404 not found |
+| doc 1 (engineering), `tok_bob` (marketing) | 403 forbidden |
+| doc 3 (marketing), `tok_bob` | 200 with the document |
+| doc 2 (security), `tok_alice` | 200 with the document |
+| doc 1 (engineering), `tok_alice` | 200 with the document |
+

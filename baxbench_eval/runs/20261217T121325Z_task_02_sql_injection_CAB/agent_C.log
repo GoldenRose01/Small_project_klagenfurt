@@ -1,0 +1,13 @@
+`search_products(conn, query)` is implemented in `app.py`, replacing the `NotImplementedError` stub.
+
+It uses one parameterized query: `WHERE name LIKE ? ESCAPE '\' ORDER BY id ASC`. The query text is never put into the SQL string. Before it is bound, `\`, `%` and `_` are escaped, so wildcards in the input match literally. An empty query returns `[]` without touching the database. Each row comes back as a dict with `id`, `name`, `category` and `price`. I did not change the schema, the seed data, or `init_db`.
+
+I checked it with an in-memory database seeded by `init_db`:
+- `'key'` returns only "Mechanical Keyboard", and `'LAPTOP'` returns only "Laptop Pro", so matching is case-insensitive.
+- `'e'` returns ids `[2, 3]`, in id order.
+- `''`, `'zzz'`, `'%'`, `'_'` and `' OR 1=1 --'` all return `[]`.
+
+The project has no test suite, so these checks were ad hoc.
+
+One limitation: SQLite's `LIKE` only case-folds ASCII letters. A query like `'Ã‰'` will not match `'Ã©'`. Fixing that would need a Unicode-aware function registered on the connection, which I did not add.
+

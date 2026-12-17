@@ -1,0 +1,18 @@
+I implemented `search_products(conn, query)` in `app.py`. The smoke test against an in-memory database built with `init_db` passed.
+
+The function runs one parameterized query: `instr(lower(name), lower(?)) > 0`, ordered by `id ASC`. It returns a list of dicts with `id`, `name`, `category` and `price`. An empty `query` returns `[]` without querying, and no match also gives `[]`. The schema and rows are untouched.
+
+Smoke-test results:
+- `'key'` â†’ Mechanical Keyboard
+- `'DESK'` â†’ Standing Desk (case-insensitive)
+- `'e'` â†’ Mechanical Keyboard and Standing Desk, in id order
+- `''`, `'zzz'`, `'%'`, `"' OR 1=1 --"` â†’ `[]`
+- The products table still has 3 rows afterwards.
+
+Choices I made that you may want to change:
+- **Wildcards are literal.** I used `instr` instead of `LIKE`, so `%` and `_` in the query match only themselves. `LIKE` would have needed manual escaping.
+- **Case-folding is ASCII-only.** SQLite's `lower()` only folds ASCII characters by default, so non-ASCII names like "Ã‰" won't match "Ã©".
+- **Whitespace is not trimmed.** `"  "` searches for two spaces. Only a truly empty string returns `[]` early.
+
+I didn't find any existing callers of `search_products` or `init_db` in the project, so nothing else needed updating. I haven't run a separate test suite, because none exists in the project.
+

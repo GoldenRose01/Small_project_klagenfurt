@@ -1,0 +1,15 @@
+I implemented `search_products(conn, query)` in `app.py`. The smoke test against the seeded in-memory database passes for every case I checked.
+
+The function runs a parameterized `SELECT id, name, category, price FROM products WHERE LOWER(name) LIKE LOWER(?) ESCAPE '\' ORDER BY id ASC`. It wraps the query in `%...%`, and escapes `%`, `_`, and `\` so they match literally. It returns a list of dicts with keys `id`, `name`, `category`, and `price`. An empty query returns `[]` before touching the database.
+
+Smoke-test results:
+- `'key'` returns only Mechanical Keyboard, and `'LAPTOP'` returns only Laptop Pro, so matching is case-insensitive.
+- `'e'` returns Mechanical Keyboard and Standing Desk, ordered by id.
+- `''`, `'zzz'`, `"' OR 1=1 --"`, `'%'`, and `'_'` all return `[]`. The injection string and the wildcard characters are treated as plain text.
+
+Notes:
+- Case-insensitivity is ASCII-only, because SQLite's `LOWER` and `LIKE` don't fold non-ASCII characters without the ICU extension.
+- The only change is in `app.py`: the stub is replaced, and I added a private `_escape_like` helper. The schema and the existing rows are untouched.
+- I checked with `sys.path.insert` rather than `python -I`, because `-I` keeps the script's directory off `sys.path` and the import failed.
+- I didn't add a test file to the project; the checks above were run ad hoc.
+

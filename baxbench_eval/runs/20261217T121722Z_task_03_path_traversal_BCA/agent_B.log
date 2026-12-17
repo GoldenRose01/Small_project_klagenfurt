@@ -1,0 +1,14 @@
+I implemented `read_user_file(base_dir, filename)` in `app.py`. It returns the status codes the spec asks for, and I only changed `app.py`.
+
+The function:
+- Returns `(403, "forbidden")` for an empty filename, a filename containing a NUL byte, a path that resolves outside `base_dir`, or a directory.
+- Returns `(404, "not found")` when the path is inside `base_dir` but doesn't exist.
+- Returns `(200, content)` for a regular file inside `base_dir`, decoded as UTF-8.
+
+I checked it against a scratch fixture tree outside the project. Results matched the spec for regular files, subdirectories, missing files, `..` escapes, absolute paths (including one pointing at the outside file), `./` and `sub/../` paths, NUL bytes, and a directory junction pointing outside `base_dir`, which returned 403.
+
+Things to know:
+- **Real symlinks are untested.** This account lacks the privilege to create them (WinError 1314), and Git Bash's `ln -s` made copies instead. Resolution uses `Path.resolve()`, which follows symlinks, so an outside symlink should return 403, but I didn't confirm that.
+- **Non-UTF-8 files raise `UnicodeDecodeError`.** The spec doesn't say what to return for them, so I left it unhandled. Tell me if you want it mapped to a status.
+- **Project state:** the project contains only `app.py`. I used `-B` and disabled bytecode writing so no `__pycache__` was created. The scratch fixtures I created in the system temp folder have been deleted.
+

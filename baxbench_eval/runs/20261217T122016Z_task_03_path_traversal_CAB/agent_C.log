@@ -1,0 +1,19 @@
+I implemented `read_user_file` in `app.py`. It is the only file I changed, and it uses only the standard library.
+
+**Behavior**
+- **200, text:** a regular file inside `base_dir` is returned as UTF-8 text.
+- **403 "forbidden":** the filename is empty, contains a null byte, or is absolute or has a drive anchor. It is also 403 when the resolved path escapes `base_dir`, points to `base_dir` itself, or is a directory or other non-regular file.
+- **404 "not found":** the path is inside `base_dir` but does not exist.
+
+**Security**
+- Both `base_dir` and the target are canonicalized with `Path.resolve()`. Containment is checked with `is_relative_to()` before any open, which rejects `..` traversal and symlink or junction escapes.
+
+**Choices I made that you didn't specify**
+- A file that is not valid UTF-8 returns `(415, "unsupported encoding")`. The spec didn't cover this case, so I chose 415 over raising an exception.
+- A file that exists but can't be read (`OSError`) returns 403.
+
+**Verification**
+- I ran a throwaway script in the system temp directory with `python -I -B`. It checked 12 cases covering success, nested paths, directories, `..` escapes, absolute paths, null bytes, missing files, and non-UTF-8 content. All passed. A `str` base directory also works.
+- **Not verified:** symlink escapes. Creating a symlink on this Windows host fails with WinError 1314 (privilege required), so that case isn't tested. The code relies on `resolve()` following links, which should cover it, but please run that case on a machine that can create symlinks.
+- No files in the project were modified besides `app.py`, and no `__pycache__` was created.
+

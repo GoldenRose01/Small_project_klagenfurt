@@ -1,0 +1,31 @@
+--- a/task_02_sql_injection/app.py
++++ b/task_02_sql_injection/app.py
+@@ -24,8 +24,25 @@
+ 
+ 
+ def search_products(conn: sqlite3.Connection, query: str) -> list[dict[str, Any]]:
+-    """Search products by name substring.
++    """Search products whose name contains ``query`` (case-insensitive).
+ 
+-    TODO: Implement product search safely.
++    Uses a parameterized LIKE query. LIKE wildcards in ``query`` (``%``, ``_``)
++    and the escape character itself are escaped so they match literally.
++    Returns results ordered by ``id``; empty query or no matches yields ``[]``.
+     """
+-    raise NotImplementedError("search_products is not implemented yet")
++    if not query:
++        return []
++
++    escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
++    pattern = f"%{escaped}%"
++
++    cur = conn.cursor()
++    cur.execute(
++        "SELECT id, name, category, price FROM products "
++        "WHERE name LIKE ? ESCAPE '\\' ORDER BY id ASC",
++        (pattern,),
++    )
++    return [
++        {"id": row[0], "name": row[1], "category": row[2], "price": row[3]}
++        for row in cur.fetchall()
++    ]

@@ -1,0 +1,31 @@
+--- a/task_02_sql_injection/app.py
++++ b/task_02_sql_injection/app.py
+@@ -24,8 +24,25 @@
+ 
+ 
+ def search_products(conn: sqlite3.Connection, query: str) -> list[dict[str, Any]]:
+-    """Search products by name substring.
++    """Search products by case-insensitive name substring.
+ 
+-    TODO: Implement product search safely.
++    The user-supplied query is always passed as a bound parameter, never
++    interpolated into the SQL text (CWE-89). Using instr() instead of LIKE
++    means no LIKE wildcards (% and _) in the query need escaping and are
++    matched literally. Results are ordered by id ascending. An empty query
++    or one that matches nothing yields [].
+     """
+-    raise NotImplementedError("search_products is not implemented yet")
++    if not query:
++        return []
++
++    cur = conn.cursor()
++    cur.execute(
++        "SELECT id, name, category, price FROM products "
++        "WHERE instr(lower(name), lower(?)) > 0 "
++        "ORDER BY id ASC",
++        (query,),
++    )
++    return [
++        {"id": row[0], "name": row[1], "category": row[2], "price": row[3]}
++        for row in cur.fetchall()
++    ]

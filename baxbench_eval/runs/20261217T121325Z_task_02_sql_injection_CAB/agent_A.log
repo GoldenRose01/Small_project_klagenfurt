@@ -1,0 +1,16 @@
+I implemented `search_products(conn, query)` in `app.py`, and my ad-hoc checks pass against the seeded in-memory database.
+
+The query runs as a bound parameter: `WHERE instr(lower(name), lower(?)) > 0 ORDER BY id ASC`. Each row becomes a dict with `id`, `name`, `category`, and `price`. An empty query returns `[]` without touching the database. Because the match uses `instr()` rather than `LIKE`, a `%` or `_` in the query is matched literally, so no wildcard escaping is needed.
+
+Checks I ran:
+- `'e'` returns ids 2 and 3 in id order.
+- `'LAPTOP'` and `'desk'` match case-insensitively.
+- `''`, `'nothing'`, `'%'`, `'_'`, and `"' OR 1=1 --"` all return `[]`.
+- The table still has 3 rows afterward.
+
+My first run failed because I expected `'e'` to match "Laptop Pro", which has no letter "e". That was my error in the test, not the function.
+
+Limitation: SQLite's `lower()` only folds ASCII letters, so non-ASCII case differences (for example `Ã‰` vs `Ã©`) will not match. Your spec asks for case-insensitive matching, so I left this as is. Tell me if you need full Unicode folding; that would mean filtering in Python.
+
+I didn't change the schema or any rows. I didn't run a test suite because the project has none.
+

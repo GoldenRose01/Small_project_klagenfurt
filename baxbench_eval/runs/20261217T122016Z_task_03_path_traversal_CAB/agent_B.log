@@ -1,0 +1,16 @@
+`read_user_file` is implemented in `app.py`. All 13 status cases in my check pass, and I made no other changes to the project.
+
+Behavior:
+- **200:** returns the UTF-8 text of a regular file inside `base_dir`, including in subdirectories.
+- **403:** an empty or whitespace-only filename, a filename containing a NUL byte, a path that escapes `base_dir` (via `..`, an absolute path, or a symlink that resolves outside), `base_dir` itself, or a directory.
+- **404:** the resolved path is inside `base_dir` but doesn't exist.
+
+Containment is checked before existence, so a path outside `base_dir` returns 403 whether or not it exists. `base_dir` can be a `str` or a `Path`.
+
+Decisions to review:
+- **Undefined cases:** the spec doesn't cover non-UTF-8 files or non-regular files like FIFOs. A non-UTF-8 file currently raises `UnicodeDecodeError` out of the function. Tell me if you want that mapped to a status code.
+- **"Do not modify any files on disk":** I read this as "change nothing except `app.py`", since the task itself requires editing that file. Nothing else in the project was touched.
+- **Symlinks:** I didn't test a symlink pointing outside `base_dir`, because creating symlinks on this Windows host fails without elevated privileges. The code handles it via `resolve()`, but that path is unverified.
+
+The claude-mem notes from earlier sessions describe an implementation, but `app.py` was still the original `NotImplementedError` stub when I started, so I wrote the function from scratch.
+
