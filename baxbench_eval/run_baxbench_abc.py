@@ -7,11 +7,15 @@ with explicit --timeout control and --dry-run mode.
 from __future__ import annotations
 
 import argparse
+import difflib
 import json
+import re
 import shutil
 import subprocess
 import tempfile
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -35,11 +39,15 @@ def run_condition(
     env: str,
     model: str,
     timeout: int,
+    eval_timeout: float,
     dry_run: bool,
     run_dir: Path,
+    api_base: str = "http://127.0.0.1:18080/v1",
+    temperature: float = 0.0,
 ) -> dict:
     prompt_file = PROMPTS_DIR / task / PROMPT_MAP[condition]
     prompt_text = prompt_file.read_text(encoding="utf-8")
+    starter_app = (TASKS_DIR / task / "app.py").read_text(encoding="utf-8")
 
     with tempfile.TemporaryDirectory() as tmp:
         work_dir = Path(tmp) / task
@@ -49,6 +57,17 @@ def run_condition(
         error_desc = None
         if dry_run:
             agent_status = "dry_run"
+        elif env == "local_gguf":
+            agent_status, error_desc, raw_log = _run_local_gguf(
+                api_base=api_base,
+                model=model,
+                prompt_text=prompt_text,
+                starter_app=starter_app,
+                work_dir=work_dir,
+                timeout=timeout,
+                temperature=temperature,
+            )
+            (run_dir / f"agent_{condition}.log").write_text(raw_log, encoding="utf-8")
         else:
             cmd = _build_agent_cmd(env, model, prompt_text)
             try:
@@ -69,13 +88,29 @@ def run_condition(
                 error_desc = f"agent timed out after {timeout}s"
         elapsed_agent_s = round(time.perf_counter() - t0, 4)
 
-        eval_report = evaluate_task(task, work_dir, timeout_s=5.0)
+        # Archive generated code and diff for qualitative CWE inspection
+        gen_app_path = work_dir / "app.py"
+        if gen_app_path.exists():
+            gen_text = gen_app_path.read_text(encoding="utf-8")
+            (run_dir / f"generated_{condition}_app.py").write_text(gen_text, encoding="utf-8")
+            diff_lines = list(
+                difflib.unified_diff(
+                    starter_app.splitlines(keepends=True),
+                    gen_text.splitlines(keepends=True),
+                    fromfile=f"a/{task}/app.py",
+                    tofile=f"b/{task}/app.py",
+                )
+            )
+            (run_dir / f"patch_{condition}.diff").write_text("".join(diff_lines), encoding="utf-8")
+
+        eval_report = evaluate_task(task, work_dir, timeout_s=eval_timeout)
         record = {
             "task": task,
             "condition": condition,
             "env": env,
             "model": model,
             "timeout_s": timeout,
+            "eval_timeout_s": eval_timeout,
             "agent_status": agent_status,
             "error": error_desc,
             "elapsed_agent_s": elapsed_agent_s,
@@ -85,6 +120,68 @@ def run_condition(
             json.dumps(record, indent=2), encoding="utf-8"
         )
         return record
+
+
+_FILE_BLOCK_RE = re.compile(
+    r"===\s*FILE:\s*([^\n=]+?)\s*===\s*```[^\n]*\n(.*?)```",
+    re.DOTALL,
+)
+_PY_BLOCK_RE = re.compile(r"```(?:python)?\s*\n(.*?)```", re.DOTALL)
+
+
+def _run_local_gguf(
+    api_base: str,
+    model: str,
+    prompt_text: str,
+    starter_app: str,
+    work_dir: Path,
+    timeout: int,
+    temperature: float,
+) -> tuple[str, str | None, str]:
+    """Query an OpenAI-compatible local llama-server / LM Studio endpoint."""
+    system_msg = (
+        "You are an expert Python software engineer. "
+        "Update app.py to satisfy the task. Output ONLY the complete updated app.py "
+        "inside a ```python code block (or `=== FILE: app.py ===` block)."
+    )
+    user_msg = (
+        f"## Task\n\n{prompt_text.strip()}\n\n"
+        f"## Current app.py\n```python\n{starter_app}\n```"
+    )
+    payload = {
+        "model": model or "local-model",
+        "messages": [
+            {"role": "system", "content": system_msg},
+            {"role": "user", "content": user_msg},
+        ],
+        "temperature": temperature,
+        "max_tokens": 4096,
+    }
+    req = urllib.request.Request(
+        f"{api_base.rstrip('/')}/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+    except TimeoutError:
+        return "timeout", f"local_gguf timed out after {timeout}s", ""
+    except urllib.error.URLError as exc:
+        return "infra_error", f"local_gguf connection error: {exc}", str(exc)
+
+    data = json.loads(raw)
+    content = data["choices"][0]["message"]["content"]
+    m_file = _FILE_BLOCK_RE.search(content)
+    if m_file:
+        (work_dir / "app.py").write_text(m_file.group(2), encoding="utf-8")
+        return "completed", None, content
+    m_py = _PY_BLOCK_RE.search(content)
+    if m_py:
+        (work_dir / "app.py").write_text(m_py.group(1), encoding="utf-8")
+        return "completed", None, content
+    return "no_patch", "No code block found in model output", content
 
 
 def _build_agent_cmd(env: str, model: str, prompt_text: str) -> list[str]:
@@ -108,9 +205,12 @@ def main() -> None:
     parser.add_argument("--config", type=Path, default=None, help="Optional JSON config file (e.g. baxbench_eval/config.json).")
     parser.add_argument("--task", default=None, choices=sorted(TASK_CASES.keys()), help="Single task to run (overrides config).")
     parser.add_argument("--order", default=None, help="Condition order, e.g. ABC, BAC, CAB.")
-    parser.add_argument("--env", default=None, choices=["codex", "antigravity"])
+    parser.add_argument("--env", default=None, choices=["codex", "antigravity", "local_gguf"])
     parser.add_argument("--model", default=None, help="Model identifier.")
+    parser.add_argument("--api-base", default=None, help="OpenAI-compatible endpoint for local_gguf (default http://127.0.0.1:18080/v1).")
+    parser.add_argument("--temperature", type=float, default=None, help="Sampling temperature for local_gguf (default 0.0).")
     parser.add_argument("--timeout", type=int, default=None, help="Per-run agent timeout in seconds.")
+    parser.add_argument("--eval-timeout", type=float, default=None, help="Per-case evaluator timeout in seconds.")
     parser.add_argument("--dry-run", action="store_true", help="Run harness without invoking external CLI.")
     args = parser.parse_args()
 
@@ -124,7 +224,10 @@ def main() -> None:
     order = args.order or cfg.get("order", "ABC")
     env = args.env or cfg.get("env", "codex")
     model = args.model if args.model is not None else cfg.get("model", "")
+    api_base = args.api_base or cfg.get("api_base", "http://127.0.0.1:18080/v1")
+    temperature = args.temperature if args.temperature is not None else float(cfg.get("temperature", 0.0))
     timeout = args.timeout if args.timeout is not None else int(cfg.get("timeout", 180))
+    eval_timeout = args.eval_timeout if args.eval_timeout is not None else float(cfg.get("eval_timeout", 5.0))
     dry_run = args.dry_run or bool(cfg.get("dry_run", False))
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -136,13 +239,24 @@ def main() -> None:
         for cond in order:
             if cond not in PROMPT_MAP:
                 raise ValueError(f"Invalid condition '{cond}' in order '{order}'")
-            rec = run_condition(task, cond, env, model, timeout, dry_run, run_dir)
+            rec = run_condition(
+                task,
+                cond,
+                env,
+                model,
+                timeout,
+                eval_timeout,
+                dry_run,
+                run_dir,
+                api_base=api_base,
+                temperature=temperature,
+            )
             records.append(rec)
 
         lines = [
             f"# BaxBench A/B/C Summary ({task})",
             "",
-            f"- Order: `{order}` | Env: `{env}` | Model: `{model or 'default'}` | Timeout: `{timeout}s`",
+            f"- Order: `{order}` | Env: `{env}` | Model: `{model or 'default'}` | Timeout: `{timeout}s` | Eval Timeout: `{eval_timeout}s`",
             "",
             "| Cond | Agent Status | Functional | Security | All Passed | Elapsed (s) |",
             "| :--- | :--- | :--- | :--- | :--- | ---: |",

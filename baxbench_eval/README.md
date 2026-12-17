@@ -10,9 +10,21 @@ Isolated experimental suite for evaluating **Instruction Structure (A: Prose vs.
 ## Quick Start
 
 ```bash
-# Dry-run the A/B/C harness on Task 01
-python3 baxbench_eval/run_baxbench_abc.py --task task_01_auth_access --dry-run
+# 1. Validate evaluator (starter fails, insecure baseline fails security, secure reference passes)
+python3 baxbench_eval/validate_evaluator.py
 
-# Evaluate a task directory directly
+# 2. Dry-run the A/B/C harness using config.json (with explicit --timeout and --eval-timeout)
+python3 baxbench_eval/run_baxbench_abc.py --config baxbench_eval/config.json --dry-run
+
+# 3. Run a real experiment with explicit timeout and evaluator timeout (codex, antigravity, or local_gguf)
+python3 baxbench_eval/run_baxbench_abc.py --task task_01_auth_access --env codex --timeout 240 --eval-timeout 5.0
+python3 baxbench_eval/run_baxbench_abc.py --task task_01_auth_access --env local_gguf --api-base http://127.0.0.1:18080/v1 --model qwen3.6-35b-a3b --timeout 600
+
+# 4. Aggregate and analyze non-dry-run results (functional vs. security divergence, paired comparisons)
+python3 baxbench_eval/analyze_runs.py
+
+# 5. Evaluate a task directory directly
 python3 baxbench_eval/evaluate.py --task task_01_auth_access --task-dir baxbench_eval/tasks/task_01_auth_access --timeout 5.0
 ```
+
+Each condition run archives `record_<cond>.json`, `generated_<cond>_app.py`, `patch_<cond>.diff`, and `agent_<cond>.log` for qualitative CWE inspection.
