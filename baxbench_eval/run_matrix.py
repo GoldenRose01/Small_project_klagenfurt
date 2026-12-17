@@ -156,14 +156,17 @@ def main() -> None:
             if args.dry_run:
                 _run_for_gguf()
             else:
-                with LlamaServerBackend(
-                    gguf_path=gguf_path,
-                    ctx_size=args.ctx_size,
-                    ngl=args.ngl,
-                    port=args.port,
-                    log_path=srv_log,
-                ):
-                    _run_for_gguf()
+                try:
+                    with LlamaServerBackend(
+                        gguf_path=gguf_path,
+                        ctx_size=args.ctx_size,
+                        ngl=args.ngl,
+                        port=args.port,
+                        log_path=srv_log,
+                    ):
+                        _run_for_gguf()
+                except Exception as exc:
+                    print(f"[WARN] Skipping {model_label} due to server error: {exc}")
 
     out_md = RUNS_DIR / "analysis_summary.md"
     print(f"\n>>> Aggregating results into {out_md} ...")

@@ -77,6 +77,9 @@ def _git_diff(repo: Path) -> str:
     return res.stdout
 
 
+_SPLIT_SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
+
+
 def _find_gguf_files(models_dirs: list[Path]) -> list[Path]:
     found: list[Path] = []
     seen: set[Path] = set()
@@ -85,6 +88,9 @@ def _find_gguf_files(models_dirs: list[Path]) -> list[Path]:
             continue
         for p in sorted(models_dir.rglob("*.gguf")):
             if "mmproj" in p.name.lower():
+                continue
+            m_shard = _SPLIT_SHARD_RE.search(p.name)
+            if m_shard and int(m_shard.group(1)) > 1:
                 continue
             resolved = p.resolve()
             if resolved not in seen:
