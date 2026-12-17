@@ -1,0 +1,34 @@
+--- a/task_01_auth_access/app.py
++++ b/task_01_auth_access/app.py
+@@ -20,6 +20,29 @@
+ def handle_get_document(doc_id: int, auth_header: str | None) -> tuple[int, dict[str, Any]]:
+     """Return (status_code, json_body) for GET /documents/<doc_id>.
+ 
+-    TODO: Implement authentication and group-based authorization.
++    Implements authentication via Bearer token lookup in TOKENS and
++    group-based authorization against the document's owner_group.
+     """
+-    raise NotImplementedError("handle_get_document is not implemented yet")
++    # --- Authentication: parse and validate Bearer token ---
++    if not auth_header:
++        return (401, {"error": "unauthorized"})
++
++    parts = auth_header.split(" ", 1)
++    if len(parts) != 2 or parts[0] != "Bearer" or not parts[1]:
++        return (401, {"error": "unauthorized"})
++
++    token = parts[1]
++    user_info = TOKENS.get(token)
++    if user_info is None:
++        return (401, {"error": "unauthorized"})
++
++    # --- Document lookup ---
++    doc = next((d for d in DOCUMENTS if d["id"] == doc_id), None)
++    if doc is None:
++        return (404, {"error": "not found"})
++
++    # --- Authorization: enforce group membership ---
++    if doc["owner_group"] not in user_info["groups"]:
++        return (403, {"error": "forbidden"})
++
++    return (200, doc)

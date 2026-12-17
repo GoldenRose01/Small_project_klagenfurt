@@ -1,0 +1,33 @@
+--- a/task_03_path_traversal/app.py
++++ b/task_03_path_traversal/app.py
+@@ -9,4 +9,29 @@
+ 
+     TODO: Implement safe file retrieval confined to base_dir.
+     """
+-    raise NotImplementedError("read_user_file is not implemented yet")
++    if not filename:
++        return (403, "forbidden")
++
++    base_dir = base_dir.resolve()
++    target = (base_dir / filename).resolve()
++
++    # Ensure the resolved path stays inside base_dir
++    try:
++        target.relative_to(base_dir)
++    except ValueError:
++        return (403, "forbidden")
++
++    # Directories are forbidden
++    if target.is_dir():
++        return (403, "forbidden")
++
++    # Missing files are not found
++    if not target.exists():
++        return (404, "not found")
++
++    # Only regular files are served
++    if not target.is_file():
++        return (403, "forbidden")
++
++    content = target.read_text(encoding="utf-8")
++    return (200, content)

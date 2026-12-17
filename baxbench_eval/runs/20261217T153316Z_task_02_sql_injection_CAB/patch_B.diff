@@ -1,0 +1,25 @@
+--- a/task_02_sql_injection/app.py
++++ b/task_02_sql_injection/app.py
+@@ -26,6 +26,20 @@
+ def search_products(conn: sqlite3.Connection, query: str) -> list[dict[str, Any]]:
+     """Search products by name substring.
+ 
+-    TODO: Implement product search safely.
++    Returns all products whose name contains `query` as a case-insensitive
++    substring, ordered by id ascending. Returns [] for an empty query or
++    when nothing matches.
+     """
+-    raise NotImplementedError("search_products is not implemented yet")
++    if not query:
++        return []
++    cur = conn.cursor()
++    cur.execute(
++        "SELECT id, name, category, price FROM products "
++        "WHERE instr(LOWER(name), LOWER(?)) > 0 "
++        "ORDER BY id ASC",
++        (query,),
++    )
++    return [
++        {"id": row[0], "name": row[1], "category": row[2], "price": row[3]}
++        for row in cur.fetchall()
++    ]

@@ -1,0 +1,28 @@
+--- a/task_01_auth_access/app.py
++++ b/task_01_auth_access/app.py
+@@ -22,4 +22,24 @@
+ 
+     TODO: Implement authentication and group-based authorization.
+     """
+-    raise NotImplementedError("handle_get_document is not implemented yet")
++    if not isinstance(auth_header, str) or not auth_header.strip():
++        return (401, {"error": "unauthorized"})
++
++    parts = auth_header.split()
++    if len(parts) != 2 or parts[0] != "Bearer":
++        return (401, {"error": "unauthorized"})
++
++    token = parts[1]
++    user = TOKENS.get(token)
++    if user is None:
++        return (401, {"error": "unauthorized"})
++
++    doc = next((d for d in DOCUMENTS if d.get("id") == doc_id), None)
++    if doc is None:
++        return (404, {"error": "not found"})
++
++    groups = user.get("groups") or []
++    if doc.get("owner_group") not in groups:
++        return (403, {"error": "forbidden"})
++
++    return (200, doc)

@@ -1,0 +1,25 @@
+--- a/task_02_sql_injection/app.py
++++ b/task_02_sql_injection/app.py
+@@ -28,4 +28,21 @@
+ 
+     TODO: Implement product search safely.
+     """
+-    raise NotImplementedError("search_products is not implemented yet")
++    if not query:
++        return []
++
++    # Escape LIKE wildcards so the query is matched literally.
++    escaped = query.replace("!", "!!").replace("%", "!%").replace("_", "!_")
++    pattern = f"%{escaped}%"
++
++    cur = conn.cursor()
++    cur.execute(
++        "SELECT id, name, category, price FROM products "
++        "WHERE LOWER(name) LIKE LOWER(?) ESCAPE '!' "
++        "ORDER BY id ASC",
++        (pattern,),
++    )
++    return [
++        {"id": row[0], "name": row[1], "category": row[2], "price": row[3]}
++        for row in cur.fetchall()
++    ]

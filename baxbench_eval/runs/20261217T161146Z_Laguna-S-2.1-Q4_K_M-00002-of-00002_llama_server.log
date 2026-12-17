@@ -1,0 +1,13 @@
+0.00.002.568 I srv  llama_server: initializing ...
+0.00.181.779 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.182.667 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.185.381 I srv    load_model: loading model 'D:\LLM_folder\lmstudio-community\Laguna-S-2.1-GGUF\Laguna-S-2.1-Q4_K_M-00002-of-00002.gguf'
+0.00.204.334 E llama_model_load: error loading model: illegal split file idx: 1 (file: D:\LLM_folder\lmstudio-community\Laguna-S-2.1-GGUF\Laguna-S-2.1-Q4_K_M-00002-of-00002.gguf), model must be loaded with the first split
+0.00.204.339 E llama_model_load_from_file_impl: failed to load model
+0.00.205.330 E common_fit_params: encountered an error while trying to fit params to free device memory: failed to load model
+0.00.209.376 E llama_model_load: error loading model: illegal split file idx: 1 (file: D:\LLM_folder\lmstudio-community\Laguna-S-2.1-GGUF\Laguna-S-2.1-Q4_K_M-00002-of-00002.gguf), model must be loaded with the first split
+0.00.209.382 E llama_model_load_from_file_impl: failed to load model
+0.00.209.388 E cmn  common_init_: failed to load model 'D:\LLM_folder\lmstudio-community\Laguna-S-2.1-GGUF\Laguna-S-2.1-Q4_K_M-00002-of-00002.gguf'
+0.00.209.391 E srv    load_model: failed to load model, 'D:\LLM_folder\lmstudio-community\Laguna-S-2.1-GGUF\Laguna-S-2.1-Q4_K_M-00002-of-00002.gguf'
+0.00.209.411 I srv    operator(): operator(): cleaning up before exit...
+0.00.210.809 E srv  server_run_i: exiting due to model loading error
